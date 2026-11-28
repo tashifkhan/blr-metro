@@ -37,6 +37,9 @@ class Settings(BaseSettings):
     bmrc_interchanges_path: Path = Field(
         default=API_ROOT / "data" / "interchanges.json",
     )
+    bmrc_coordinates_path: Path = Field(
+        default=API_ROOT / "data" / "station_coordinates.json",
+    )
     map_download_max_bytes: int = Field(default=25 * 1024 * 1024, ge=1024)
     bmrc_live: bool = Field(
         default=False,

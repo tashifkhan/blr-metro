@@ -137,22 +137,20 @@
   {
    "code": "UWVL",
    "name": "Channasandra",
-   "lat": 12.992125,
-   "lng": 77.750973,
+   "lat": 12.98793,
+   "lng": 77.75409,
    "lines": [
     "PL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "KDGD",
    "name": "Kadugodi Tree Park",
-   "lat": 12.989869,
-   "lng": 77.744592,
+   "lat": 12.98565,
+   "lng": 77.7469,
    "lines": [
     "PL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "ITPL",
@@ -193,42 +191,38 @@
   {
    "code": "VWIA",
    "name": "Seetharam Palya",
-   "lat": 12.981946,
-   "lng": 77.708126,
+   "lat": 12.98092,
+   "lng": 77.70887,
    "lines": [
     "PL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "DKIA",
    "name": "Hoodi Junction",
-   "lat": 12.986431,
-   "lng": 77.700491,
+   "lat": 12.98873,
+   "lng": 77.71127,
    "lines": [
     "PL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "GDCP",
    "name": "Garudachar Palya",
-   "lat": 12.990917,
-   "lng": 77.692855,
+   "lat": 12.99356,
+   "lng": 77.70376,
    "lines": [
     "PL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "MDVP",
    "name": "Singayyanapalya",
-   "lat": 12.995402,
-   "lng": 77.68522,
+   "lat": 12.99678,
+   "lng": 77.69217,
    "lines": [
     "PL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "KRAM",
@@ -242,12 +236,11 @@
   {
    "code": "JTPM",
    "name": "Benngiganahalli",
-   "lat": 12.995302,
-   "lng": 77.665069,
+   "lat": 12.99655,
+   "lng": 77.66828,
    "lines": [
     "PL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "BYPH",
@@ -261,12 +254,11 @@
   {
    "code": "SVRD",
    "name": "Swami Vivekananda Road",
-   "lat": 12.984507,
-   "lng": 77.645557,
+   "lat": 12.98598,
+   "lng": 77.644992,
    "lines": [
     "PL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "IDN",
@@ -298,12 +290,11 @@
   {
    "code": "MAGR",
    "name": "Mahathma Gandhi Road",
-   "lat": 12.976995,
-   "lng": 77.607313,
+   "lat": 12.975507,
+   "lng": 77.60669,
    "lines": [
     "PL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "CBPK",
@@ -408,12 +399,11 @@
   {
    "code": "NYHM",
    "name": "Nayandanahalli",
-   "lat": 12.941692,
-   "lng": 77.524807,
+   "lat": 12.94184,
+   "lng": 77.525243,
    "lines": [
     "PL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "RRRN",
@@ -445,12 +435,11 @@
   {
    "code": "MLSD",
    "name": "Kengeri Bus Terminal",
-   "lat": 12.916112,
-   "lng": 77.487369,
+   "lat": 12.91482,
+   "lng": 77.487861,
    "lines": [
     "PL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "KGIT",
@@ -464,12 +453,11 @@
   {
    "code": "CLGD",
    "name": "Challaghatta",
-   "lat": 12.891599,
-   "lng": 77.454692,
+   "lat": 12.89733,
+   "lng": 77.461338,
    "lines": [
     "PL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "BIET",
@@ -483,12 +471,11 @@
   {
    "code": "JIDL",
    "name": "Chikkabidarakallu",
-   "lat": 13.05376,
-   "lng": 77.483612,
+   "lat": 13.052362,
+   "lng": 77.487915,
    "lines": [
     "GL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "MNJN",
@@ -502,52 +489,47 @@
   {
    "code": "NGSA",
    "name": "Nagasandra",
-   "lat": 13.046488,
-   "lng": 77.50211,
+   "lat": 13.047985,
+   "lng": 77.500044,
    "lines": [
     "GL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "DSH",
    "name": "Dasarahalli",
-   "lat": 13.042871,
-   "lng": 77.509848,
+   "lat": 13.043397,
+   "lng": 77.512327,
    "lines": [
     "GL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "JLHL",
    "name": "Jalahalli",
-   "lat": 13.039254,
-   "lng": 77.517585,
+   "lat": 13.039452,
+   "lng": 77.519724,
    "lines": [
     "GL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "PYID",
    "name": "Peenya Industry",
-   "lat": 13.035636,
-   "lng": 77.525323,
+   "lat": 13.036382,
+   "lng": 77.52539,
    "lines": [
     "GL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "PEYA",
    "name": "Peenya",
-   "lat": 13.032018,
-   "lng": 77.533061,
+   "lat": 13.032898,
+   "lng": 77.53338,
    "lines": [
     "GL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "YPI",
@@ -561,12 +543,11 @@
   {
    "code": "YPM",
    "name": "Yeshwantpur",
-   "lat": 13.021572,
-   "lng": 77.547374,
+   "lat": 13.023211,
+   "lng": 77.549843,
    "lines": [
     "GL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "SSFY",
@@ -625,12 +606,11 @@
   {
    "code": "CKPE",
    "name": "Chickpete",
-   "lat": 12.967914,
-   "lng": 77.573695,
+   "lat": 12.967543,
+   "lng": 77.57461,
    "lines": [
     "GL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "KRMT",
@@ -699,12 +679,11 @@
   {
    "code": "JPN",
    "name": "Jaya Prakash Nagar",
-   "lat": 12.905818,
-   "lng": 77.57183,
+   "lat": 12.907539,
+   "lng": 77.57306,
    "lines": [
     "GL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "PUTH",
@@ -718,22 +697,20 @@
   {
    "code": "APRC",
    "name": "Konanakunte Cross",
-   "lat": 12.889889,
-   "lng": 77.561651,
+   "lat": 12.888967,
+   "lng": 77.562667,
    "lines": [
     "GL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "KLPK",
    "name": "Doddakallasandra",
-   "lat": 12.883679,
-   "lng": 77.553199,
+   "lat": 12.884644,
+   "lng": 77.552755,
    "lines": [
     "GL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "VJRH",
@@ -747,12 +724,11 @@
   {
    "code": "TGTP",
    "name": "Thalaghattapura",
-   "lat": 12.869491,
-   "lng": 77.537301,
+   "lat": 12.871324,
+   "lng": 77.53835,
    "lines": [
     "GL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "APTS",
@@ -803,32 +779,29 @@
   {
    "code": "HSRL",
    "name": "Bommanahalli",
-   "lat": 12.907527,
-   "lng": 77.626577,
+   "lat": 12.91066,
+   "lng": 77.62657,
    "lines": [
     "YL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "OFDC",
    "name": "Hongasandra",
-   "lat": 12.898582,
-   "lng": 77.632711,
+   "lat": 12.90165,
+   "lng": 77.63208,
    "lines": [
     "YL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "MSRN",
    "name": "Kudlu Gate",
-   "lat": 12.889636,
-   "lng": 77.638846,
+   "lat": 12.88992,
+   "lng": 77.63929,
    "lines": [
     "YL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "CKBR",
@@ -869,12 +842,11 @@
   {
    "code": "ECTN",
    "name": "Infosys foundation Konappana Agrahara",
-   "lat": 12.842762,
-   "lng": 77.674233,
+   "lat": 12.85648,
+   "lng": 77.66361,
    "lines": [
     "YL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "HSKR",
@@ -888,72 +860,65 @@
   {
    "code": "HBGI",
    "name": "Biocon Hebbagodi",
-   "lat": 12.8318,
-   "lng": 77.683576,
+   "lat": 12.82909,
+   "lng": 77.68133,
    "lines": [
     "YL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "BMSD",
    "name": "Delta electronics Bommasandra",
-   "lat": 12.824492,
-   "lng": 77.689805,
+   "lat": 12.81933,
+   "lng": 77.68834,
    "lines": [
     "YL"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "SGRC",
    "name": "SG Palya (Suddagunte Palya)",
-   "lat": 12.927073,
-   "lng": 77.596719,
+   "lat": 12.929498,
+   "lng": 77.600538,
    "lines": [
     "PK"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "JPNP",
    "name": "NS Palya-JP Nagar 4th Phase",
-   "lat": 12.906411,
-   "lng": 77.603191,
+   "lat": 12.909771,
+   "lng": 77.600139,
    "lines": [
     "PK"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "IIMB",
    "name": "Bilekahalli-I.I.M.B",
-   "lat": 12.896081,
-   "lng": 77.606428,
+   "lat": 12.895724,
+   "lng": 77.599594,
    "lines": [
     "PK"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "HIMU",
    "name": "Hulimavu",
-   "lat": 12.88575,
-   "lng": 77.609664,
+   "lat": 12.880833,
+   "lng": 77.59586,
    "lines": [
     "PK"
-   ],
-   "approx": true
+   ]
   },
   {
    "code": "GTGR",
    "name": "Kalena Agrahara",
-   "lat": 12.87542,
-   "lng": 77.6129,
+   "lat": 12.871578,
+   "lng": 77.593729,
    "lines": [
     "PK"
-   ],
-   "approx": true
+   ]
   }
  ]
 }

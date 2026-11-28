@@ -27,6 +27,134 @@ LINE_CODES = {
 }
 
 
+# Loose box around the network. BMRCL's feed has coordinates outside it, and
+# nearly all of them are one slipped zero: Seetharam Palya comes as
+# 12.098092, 77.070887 for 12.98092, 77.70887, and Peenya as 13.328985 for
+# 13.0328985.
+LAT_RANGE = (12.75, 13.15)
+LNG_RANGE = (77.35, 77.85)
+# A repaired station may sit at most this far from a trusted station on its
+# line, per station between them (metres).
+REPAIR_STEP_M = 2_500
+METRES_PER_DEGREE = 111_320
+
+
+def in_box(lat: float | None, lng: float | None) -> bool:
+    return (
+        lat is not None
+        and lng is not None
+        and LAT_RANGE[0] < lat < LAT_RANGE[1]
+        and LNG_RANGE[0] < lng < LNG_RANGE[1]
+    )
+
+
+def zero_slips(value: float, low: float, high: float) -> dict[float, int]:
+    """Readings of `value` with one '0' added, or one or two dropped, after the
+    decimal point, that land inside (low, high), each with its edit count. The
+    value itself is the only reading, at zero edits, when already inside."""
+
+    if low < value < high:
+        return {value: 0}
+    whole, _, frac = repr(value).partition(".")
+    if not frac.isdigit():
+        return {}
+    variants = {frac[:i] + "0" + frac[i:]: 1 for i in range(len(frac) + 1)}
+    zeros = [i for i, ch in enumerate(frac) if ch == "0"]
+    for i in zeros:
+        variants.setdefault(frac[:i] + frac[i + 1 :], 1)
+        for j in zeros:
+            if j > i:
+                variants.setdefault(frac[:i] + frac[i + 1 : j] + frac[j + 1 :], 2)
+    found: dict[float, int] = {}
+    for variant, edits in variants.items():
+        if not variant:
+            continue
+        candidate = float(f"{whole}.{variant}")
+        if low < candidate < high:
+            found[candidate] = min(edits, found.get(candidate, edits))
+    return found
+
+
+def distance_m(a: tuple[float, float], b: tuple[float, float]) -> float:
+    dy = (a[0] - b[0]) * METRES_PER_DEGREE
+    dx = (a[1] - b[1]) * METRES_PER_DEGREE * 0.9715  # cos(13.0°)
+    return (dx * dx + dy * dy) ** 0.5
+
+
+def load_fallback_coordinates(path=None) -> dict[str, tuple[float, float]]:
+    """Positions for stations whose BMRCL coordinate is missing or beyond
+    repair, keyed by station code."""
+
+    target = path or settings.bmrc_coordinates_path
+    if not target.exists():
+        return {}
+    raw = json.loads(target.read_text(encoding="utf-8"))
+    return {
+        str(code).upper(): (float(point[0]), float(point[1]))
+        for code, point in raw.items()
+        if not code.startswith("_")
+    }
+
+
+def repair_coordinates(
+    stations: dict[str, Station],
+    orders: list[list[str]],
+    fallback: dict[str, tuple[float, float]] | None = None,
+) -> dict[str, Station]:
+    """Undo slipped zeros in coordinates outside the box.
+
+    A reading is kept when it lands within reach of the nearest trusted
+    stations either side on its line and no other reading with as few edits
+    does. Anything else takes the fallback position, or None, so clients
+    don't send a rider to a field near Mandya.
+    """
+
+    trusted = {code: (s.latitude, s.longitude) for code, s in stations.items() if in_box(s.latitude, s.longitude)}
+    out = dict(stations)
+    for code, station in stations.items():
+        if code in trusted:
+            continue
+        lat, lng = station.latitude, station.longitude
+        # Candidate point -> edits it took. Fewest edits wins; a tie is a guess.
+        candidates: dict[tuple[float, float], int] = {}
+        if lat is not None and lng is not None:
+            for a, lat_edits in zero_slips(lat, *LAT_RANGE).items():
+                for b, lng_edits in zero_slips(lng, *LNG_RANGE).items():
+                    candidates[(a, b)] = lat_edits + lng_edits
+        fits = {p: n for p, n in candidates.items() if fits_line(p, code, orders, trusted)}
+        fewest = min(fits.values(), default=None)
+        best = [p for p, n in fits.items() if n == fewest]
+        point = best[0] if len(best) == 1 else (fallback or {}).get(code, (None, None))
+        out[code] = station.model_copy(update={"latitude": point[0], "longitude": point[1]})
+    return out
+
+
+def fits_line(
+    point: tuple[float, float],
+    code: str,
+    orders: list[list[str]],
+    trusted: dict[str, tuple[float, float]],
+) -> bool:
+    """True when `point` is within reach of the nearest trusted station on
+    each side of `code`, on every line that has one."""
+
+    checked = False
+    for order in orders:
+        if code not in order:
+            continue
+        at = order.index(code)
+        for direction in (-1, 1):
+            i = at + direction
+            while 0 <= i < len(order) and order[i] not in trusted:
+                i += direction
+            if not 0 <= i < len(order):
+                continue
+            checked = True
+            if distance_m(point, trusted[order[i]]) > REPAIR_STEP_M * abs(i - at):
+                return False
+    return checked
+
+
 def line_code_for(line_id: int) -> str:
     return LINE_CODES.get(line_id, f"L{line_id}")
 
@@ -127,9 +255,16 @@ def normalize_rows(
             lines=line_refs,
         )
 
+    for members in by_line.values():
+        members.sort(key=lambda item: (item[0], item[1]))
+    stations = repair_coordinates(
+        stations,
+        [[code for _, code in members] for members in by_line.values()],
+        load_fallback_coordinates(),
+    )
+
     lines: list[LineDetail] = []
     for line_id, members in sorted(by_line.items()):
-        members.sort(key=lambda item: (item[0], item[1]))
         ordered = [stations[code] for _, code in members]
         sample = ordered[0].lines[0]
         for station in ordered:
