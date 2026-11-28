@@ -13,7 +13,7 @@ from clients.bmrc import bmrc_client
 from core.analytics import AnalyticsMiddleware
 from core.config import settings
 from core.errors import ApiRequestError, UpstreamApiError
-from routes import health, journeys, lines, maps, news, stations
+from routes import health, home, journeys, lines, maps, news, stations
 from schemas.common import ApiErrorResponse
 from services.catalog import CatalogCache
 from services.planner import FareCache
@@ -87,6 +87,7 @@ async def handle_request_error(_: Request, exc: ApiRequestError) -> JSONResponse
     )
 
 
+app.include_router(home.router)
 app.include_router(health.bind(catalog_cache), prefix=API_V1_PREFIX)
 app.include_router(lines.bind(catalog_cache), prefix=API_V1_PREFIX)
 app.include_router(stations.bind(catalog_cache), prefix=API_V1_PREFIX)

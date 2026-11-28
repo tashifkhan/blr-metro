@@ -15,7 +15,12 @@ class Settings(BaseSettings):
         default=(
             "Lines, stations, and journey fares for Namma Metro. "
             "Station lists and prices come from the public BMRCL site. "
-            "The route between two stations is computed here."
+            "The route between two stations is computed here.\n\n"
+            "**This API runs the Namma Metro app.** "
+            "[Open the web app](https://blr-metro.tashif.codes), or get it for Android on "
+            "[F-Droid](https://tashif.codes/fdroid) or as an "
+            "[APK](https://github.com/tashifkhan/blr-metro/releases/latest). "
+            "API overview at [/api](/api)."
         )
     )
     debug: bool = Field(default=False)
