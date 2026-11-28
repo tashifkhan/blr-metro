@@ -76,3 +76,35 @@ def test_search_matches_english_kannada_and_empty_query():
     everyone = search_stations(found, "  ")
     assert len(everyone) == len(found.stations)
     assert len({station.code for station in everyone}) == len(everyone)
+
+
+def test_zero_slips_reads_back_dropped_and_added_zeros():
+    from services.catalog import LAT_RANGE, LNG_RANGE, zero_slips
+
+    assert zero_slips(12.98092, *LAT_RANGE) == {12.98092: 0}
+    assert zero_slips(12.098092, *LAT_RANGE) == {12.98092: 1, 12.9892: 2}
+    assert zero_slips(13.328985, *LAT_RANGE) == {13.0328985: 1}
+    assert 77.70887 in zero_slips(77.070887, *LNG_RANGE)
+    assert zero_slips(77.002917, *LNG_RANGE) == {}
+
+
+def test_repairs_typo_coordinates_from_the_feed():
+    found = catalog()
+    # Upstream: 12.098092, 77.070887, a field near Mandya.
+    seetharam = found.stations["VWIA"]
+    assert (seetharam.latitude, seetharam.longitude) == (12.98092, 77.70887)
+    # Upstream: 13.328985, one zero short.
+    assert found.stations["PEYA"].latitude == 13.0328985
+    for station in found.stations.values():
+        assert station.latitude is not None and 12.75 < station.latitude < 13.15, station.code
+        assert station.longitude is not None and 77.35 < station.longitude < 77.85, station.code
+
+
+def test_unrepairable_coordinate_without_fallback_is_dropped(monkeypatch):
+    import services.catalog as module
+
+    monkeypatch.setattr(module, "load_fallback_coordinates", lambda path=None: {})
+    found = catalog()
+    # Upstream: 12.005305, 77.000331. No slipped zero explains it.
+    assert found.stations["APRC"].latitude is None
+    assert found.stations["APRC"].longitude is None

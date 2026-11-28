@@ -20,6 +20,7 @@ import type { HomeStackParamList, RootTabParamList } from '../navigation/types';
 import type { StationDetail } from '../types';
 import { spacing, shape, radius, emphasis, tabular, duration, easing } from '../theme';
 import { clockTime, stationName } from '../utils/format';
+import { stationCoords } from '../utils/stationCoords';
 import { useAdaptedStyles } from '../theme/useAdaptedStyles';
 
 type Route = RouteProp<HomeStackParamList, 'StationDetail'>;
@@ -519,7 +520,7 @@ export function StationDetailScreen() {
       ? stationName(station.station_commercial_name)
       : null;
   const isInterchange = Boolean(station.interchange) || station.metro_lines.length > 1;
-  const hasCoords = station.latitude != null && station.longitude != null;
+  const coords = stationCoords(station.station_code, station.latitude, station.longitude);
   const lineColor = station.metro_lines[0]?.primary_color_code ?? theme.colors.primary;
 
   const routeFromHere = () =>
@@ -537,7 +538,7 @@ export function StationDetailScreen() {
 
   const openMaps = () =>
     Linking.openURL(
-      `https://www.google.com/maps/search/?api=1&query=${station.latitude},${station.longitude}`,
+      `https://www.google.com/maps/search/?api=1&query=${coords!.latitude},${coords!.longitude}`,
     ).catch(() => undefined);
 
   const openStation = (code: string | null, stationTitle: string) => {
@@ -568,7 +569,7 @@ export function StationDetailScreen() {
       accessibilityLabel: `Call ${station.landline}`,
     });
   }
-  if (hasCoords) {
+  if (coords) {
     aboutRows.unshift({
       icon: 'navigate-outline',
       title: 'Directions',
@@ -578,7 +579,7 @@ export function StationDetailScreen() {
     });
     aboutRows.push({
       icon: 'location-outline',
-      title: `${station.latitude!.toFixed(5)}, ${station.longitude!.toFixed(5)}`,
+      title: `${coords.latitude.toFixed(5)}, ${coords.longitude.toFixed(5)}`,
       subtitle: 'Coordinates',
       onPress: openMaps,
       accessibilityLabel: 'Open this station in maps',

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-11-28
+
+- Directions to a station open the right place. BMRCL's feed has a slipped zero in 30 station coordinates, so Seetharam Palya's directions led to a field near Mandya, 154 km away. The API now repairs those, checks each one against its neighbours on the line, and takes OpenStreetMap's position for the few it can't repair.
+- Every station on the network map sits where it really is. 35 of them used to be guessed along a straight line and marked approximate.
+- The near-me button on the map finds your closest station in the Android and iOS apps too. It used to only recentre the map there. The app asks for location while it's open, never in the background.
+- blr-metro.tashif.codes/api has an overview page that links the web app, the Android app and the docs. Swagger UI is also at /api/docs.
+- blr-metro.vercel.app now redirects to blr-metro.tashif.codes.
+
 ## [1.1.2] — 2026-11-27
 
 - Panning and pinching the map stays smooth on 120 Hz phones. Station names used to make every redraw copy a screen-sized image once per name; now the phone's graphics chip draws the map and nothing redraws while your finger is down.
@@ -53,7 +61,8 @@ The first Android release. The same app has run at [blr-metro.tashif.codes](http
 
 - BMRCL publishes no travel times, first or last trains, gates or platforms, so the app leaves those out rather than guess.
 
-[Unreleased]: https://github.com/tashifkhan/blr-metro/compare/v1.1.2...HEAD
+[Unreleased]: https://github.com/tashifkhan/blr-metro/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/tashifkhan/blr-metro/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/tashifkhan/blr-metro/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/tashifkhan/blr-metro/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/tashifkhan/blr-metro/compare/v1.0.0...v1.1.0

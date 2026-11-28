@@ -95,3 +95,20 @@ def test_maps_list(client: TestClient):
     response = client.get("/api/v1/maps")
     assert response.status_code == 200
     assert {item["family"] for item in response.json()} == {"phase", "schematic"}
+
+
+def test_api_landing_points_to_the_app_and_docs(client):
+    response = client.get("/api")
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    body = response.text
+    assert "There's an app for this." in body
+    assert "https://blr-metro.tashif.codes" in body
+    assert 'href="/api/docs"' in body
+
+
+def test_api_docs_serves_swagger_with_the_app_link(client):
+    response = client.get("/api/docs")
+    assert response.status_code == 200
+    assert "swagger-ui" in response.text
+    assert "runs the Namma Metro app" in client.get("/openapi.json").json()["info"]["description"]
