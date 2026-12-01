@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-01
+
+- On Android, swipe back from the app's main screen to preview the home screen before you leave.
+
 ## [1.2.0] — 2026-11-28
 
 - Directions to a station open the right place. BMRCL's feed has a slipped zero in 30 station coordinates, so Seetharam Palya's directions led to a field near Mandya, 154 km away. The API now repairs those, checks each one against its neighbours on the line, and takes OpenStreetMap's position for the few it can't repair.
@@ -61,7 +65,8 @@ The first Android release. The same app has run at [blr-metro.tashif.codes](http
 
 - BMRCL publishes no travel times, first or last trains, gates or platforms, so the app leaves those out rather than guess.
 
-[Unreleased]: https://github.com/tashifkhan/blr-metro/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/tashifkhan/blr-metro/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/tashifkhan/blr-metro/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/tashifkhan/blr-metro/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/tashifkhan/blr-metro/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/tashifkhan/blr-metro/compare/v1.1.0...v1.1.1

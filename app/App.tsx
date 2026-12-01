@@ -1,5 +1,5 @@
 import { View } from 'react-native';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
 import { PaperProvider } from 'react-native-paper';
@@ -15,10 +15,19 @@ import { useIsDesktop } from './src/hooks/useIsDesktop';
 import { RootTabs } from './src/navigation/RootTabs';
 import { DesktopRoot } from './src/navigation/DesktopRoot';
 import { navigationLinking } from './src/navigation/linking';
+import type { RootTabParamList } from './src/navigation/types';
 import { MetroNetworkProvider, useMetroNetwork } from './src/network';
 import { SavedProvider, useSaved } from './src/saved/SavedContext';
+import { setAppHandlesBack } from './modules/predictive-back';
 
 const container = createServiceContainer(apiClient);
+const navigationRef = createNavigationContainerRef<RootTabParamList>();
+
+// With nothing left to pop, Android takes the back gesture and previews the
+// return to the home screen. Otherwise React Native routes it to navigation.
+function syncPredictiveBack() {
+  if (navigationRef.isReady()) setAppHandlesBack(navigationRef.canGoBack());
+}
 
 function AppNavigation() {
   const { isLoaded } = useMetroNetwork();
@@ -50,7 +59,13 @@ function AppInner() {
       */}
       <StatusBar style={isDark ? 'light' : 'dark'} />
       {settingsLoaded ? (
-        <NavigationContainer theme={navTheme} linking={navigationLinking}>
+        <NavigationContainer
+          ref={navigationRef}
+          theme={navTheme}
+          linking={navigationLinking}
+          onReady={syncPredictiveBack}
+          onStateChange={syncPredictiveBack}
+        >
           <AppNavigation />
         </NavigationContainer>
       ) : (
