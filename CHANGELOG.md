@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-18
+
+- On Android 14 and later, swipe back from Appearance to preview Settings behind it. Drag back to the edge to cancel, or release to return to Settings.
+
 ## [1.2.1] - 2026-12-01
 
 - On Android, swipe back from the app's main screen to preview the home screen before you leave.
@@ -65,7 +69,8 @@ The first Android release. The same app has run at [blr-metro.tashif.codes](http
 
 - BMRCL publishes no travel times, first or last trains, gates or platforms, so the app leaves those out rather than guess.
 
-[Unreleased]: https://github.com/tashifkhan/blr-metro/compare/v1.2.1...HEAD
+[Unreleased]: https://github.com/tashifkhan/blr-metro/compare/v1.2.2...HEAD
+[1.2.2]: https://github.com/tashifkhan/blr-metro/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/tashifkhan/blr-metro/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/tashifkhan/blr-metro/compare/v1.1.2...v1.2.0
 [1.1.2]: https://github.com/tashifkhan/blr-metro/compare/v1.1.1...v1.1.2

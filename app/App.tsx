@@ -18,15 +18,25 @@ import { navigationLinking } from './src/navigation/linking';
 import type { RootTabParamList } from './src/navigation/types';
 import { MetroNetworkProvider, useMetroNetwork } from './src/network';
 import { SavedProvider, useSaved } from './src/saved/SavedContext';
-import { setAppHandlesBack } from './modules/predictive-back';
+import { notifyScreenSettled, setCanGoBack } from './modules/predictive-back';
 
 const container = createServiceContainer(apiClient);
 const navigationRef = createNavigationContainerRef<RootTabParamList>();
 
 // With nothing left to pop, Android takes the back gesture and previews the
-// return to the home screen. Otherwise React Native routes it to navigation.
+// return to the home screen. Otherwise the gesture previews the pop and the
+// press goes to navigation on release.
+let settleFrame = 0;
 function syncPredictiveBack() {
-  if (navigationRef.isReady()) setAppHandlesBack(navigationRef.canGoBack());
+  if (!navigationRef.isReady()) return;
+  setCanGoBack(navigationRef.canGoBack());
+  // The native preview keeps the revealed screen hidden until the new route
+  // has rendered, so its header never shows the old title. Two frames covers
+  // the commit and the mount.
+  cancelAnimationFrame(settleFrame);
+  settleFrame = requestAnimationFrame(() => {
+    settleFrame = requestAnimationFrame(notifyScreenSettled);
+  });
 }
 
 function AppNavigation() {
