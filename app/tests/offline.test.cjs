@@ -173,3 +173,37 @@ test('a failed write does not turn a good response into an error', async () => {
     sandboxWindow.localStorage.setItem = original;
   }
 });
+
+test('a journey shows before its copy is written, and a failed write is no error', async () => {
+  const exports = {};
+  const plan = { strategy: 'least-distance' };
+  let finishWrite;
+  let saved = 0;
+  const mocks = {
+    '../storage/catalogCache': {},
+    '../storage/stationSearchCacheRepository': {},
+    '../storage/popularRoutesRepository': {
+      popularRoutesRepository: {
+        savePlannedJourney: () => new Promise((resolve, reject) => { finishWrite = { resolve, reject }; }),
+      },
+    },
+    './bmrcApi': { bmrcApi: { planJourney: async () => plan } },
+  };
+  vm.runInNewContext(transpile('src/services/dmrcService.ts'), { exports, require: (name) => mocks[name] });
+  const service = new exports.DmrcService({});
+  const request = { fromStationCode: 'KGWA', toStationCode: 'WHTM', strategy: 'least-distance' };
+
+  const first = await service.planJourneyWithLocalCache(request, undefined, () => saved++);
+  assert.equal(first.data, plan);
+  assert.equal(first.fromCache, false);
+  assert.equal(saved, 0);
+  finishWrite.resolve();
+  await new Promise(setImmediate);
+  assert.equal(saved, 1);
+
+  const second = await service.planJourneyWithLocalCache(request, undefined, () => saved++);
+  finishWrite.reject(new Error('disk full'));
+  await new Promise(setImmediate);
+  assert.equal(second.fromCache, false);
+  assert.equal(saved, 1);
+});

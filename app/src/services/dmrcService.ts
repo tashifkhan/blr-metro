@@ -53,16 +53,13 @@ export class DmrcService {
   }
 
   async getStations(): Promise<StationSearchResult[]> {
-    const cachedStations = await stationSearchCacheRepository.getStations();
-
     try {
       const stations = await bmrcApi.getStations(this.apiClient);
-      await stationSearchCacheRepository.saveStations(stations);
+      stationSearchCacheRepository.saveStations(stations).catch(() => undefined);
       return stations;
     } catch (error) {
-      if (cachedStations) {
-        return cachedStations;
-      }
+      const cached = await stationSearchCacheRepository.getStations();
+      if (cached) return cached;
       throw error;
     }
   }
@@ -73,7 +70,8 @@ export class DmrcService {
    */
   async planJourneyWithLocalCache(
     { fromStationCode, toStationCode, strategy }: PlanJourneyRequest,
-    shown?: Cached<PlannedJourney>,
+    shown: Cached<PlannedJourney> | undefined,
+    onSaved: () => void,
   ): Promise<Cached<PlannedJourney>> {
     try {
       const plan = await bmrcApi.planJourney(
@@ -83,12 +81,10 @@ export class DmrcService {
         strategy,
       );
       const savedAt = Date.now();
-      await popularRoutesRepository.savePlannedJourney(
-        fromStationCode,
-        toStationCode,
-        strategy,
-        plan,
-      );
+      popularRoutesRepository
+        .savePlannedJourney(fromStationCode, toStationCode, strategy, plan)
+        .then(onSaved)
+        .catch(() => undefined);
       return { data: plan, savedAt, fromCache: false };
     } catch (error) {
       // Keep the plan already on screen rather than swapping in an older

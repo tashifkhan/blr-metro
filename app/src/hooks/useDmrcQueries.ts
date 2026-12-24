@@ -359,6 +359,8 @@ export function useJourneyPlanCachedQuery(
       dmrcService.planJourneyWithLocalCache(
         { fromStationCode, toStationCode, strategy },
         context.client.getQueryData(context.queryKey),
+        // Keep the Frequent list on Plan up to date.
+        () => void context.client.invalidateQueries({ queryKey: queryKeys.popularRoutesAll() }),
       ),
     enabled: fromStationCode.length > 1 && toStationCode.length > 1,
     // A stored plan is shown because the network failed, so it stays stale
