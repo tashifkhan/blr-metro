@@ -1,4 +1,5 @@
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -6,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from core.errors import UpstreamApiError
 from services.catalog import read_snapshot
+from services.planner import parse_quote
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -21,7 +23,7 @@ def client(monkeypatch):
         return snapshot
 
     async def quote(*_args, **_kwargs):
-        return fare["results"]
+        return parse_quote(fare["results"], time.monotonic() + 900)
 
     monkeypatch.setattr(main.catalog_cache, "get", get_catalog)
     monkeypatch.setattr(main.fare_cache, "quote", quote)

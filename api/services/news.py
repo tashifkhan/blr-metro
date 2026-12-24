@@ -47,7 +47,10 @@ def _item(row: dict) -> NewsItem | None:
     )
 
 
-async def list_news(client: BmrcClient) -> list[NewsItem]:
+async def list_news(client: BmrcClient) -> tuple[list[NewsItem], bool]:
+    """The notices, and whether both feeds could be read."""
+
+    complete = True
     latest, marquee = await asyncio.gather(
         client.get_json("/users/news/getNewDetails/latestnews"),
         client.get_json("/users/news/getNewDetails/marquee"),
@@ -56,6 +59,7 @@ async def list_news(client: BmrcClient) -> list[NewsItem]:
     for payload in (latest, marquee):
         rows = payload.get("results") if isinstance(payload, dict) else None
         if not isinstance(rows, list):
+            complete = False
             continue
         for row in rows:
             item = _item(row)
@@ -73,4 +77,4 @@ async def list_news(client: BmrcClient) -> list[NewsItem]:
                     "pdf_url_kn": existing.pdf_url_kn or item.pdf_url_kn,
                 }
             )
-    return sorted(merged.values(), key=lambda item: item.id, reverse=True)
+    return sorted(merged.values(), key=lambda item: item.id, reverse=True), complete

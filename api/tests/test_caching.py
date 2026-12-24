@@ -2,6 +2,9 @@
 
 import asyncio
 import json
+import re
+import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -17,16 +20,26 @@ from services.planner import FARE_CACHE_LIMIT, FareCache
 ROWS = json.loads((Path(__file__).parent / "fixtures" / "stations.json").read_text(encoding="utf-8"))
 
 
-class Upstream:
-    def __init__(self, delay: float = 0.0, fail: bool = False) -> None:
-        self.delay, self.fail, self.calls = delay, fail, 0
+FARE_ROW = {"TValue": 70, "PeakCSCValue": 66, "CSCValue": 63, "GTValue": 60, "FareZone": "1"}
 
-    async def get_json(self, _path):
+
+class Upstream:
+    """BMRCL, with each part able to be slow, down or wrong."""
+
+    def __init__(self, delay: float = 0.0, fail: bool = False, stations=ROWS, news=None, fare=None) -> None:
+        self.delay, self.fail, self.calls, self.fare_calls = delay, fail, 0, 0
+        self.stations, self.news, self.fare = stations, news or {"results": []}, fare or FARE_ROW
+
+    async def get_json(self, path):
         self.calls += 1
         await asyncio.sleep(self.delay)
         if self.fail:
             raise UpstreamApiError("down")
-        return ROWS
+        return self.news if "news" in path else self.stations
+
+    async def post_json(self, _path, _body):
+        self.fare_calls += 1
+        return {"results": self.fare}
 
 
 def cache_for(upstream, **kwargs) -> CatalogCache:
@@ -91,7 +104,7 @@ async def test_graph_is_built_once_per_catalog():
 async def test_fare_cache_is_bounded():
     class Fares:
         async def post_json(self, _path, _body):
-            return {"results": {"TValue": 10}}
+            return {"results": FARE_ROW}
 
     class Stop:
         def __init__(self, code):
@@ -101,24 +114,46 @@ async def test_fare_cache_is_bounded():
     for n in range(FARE_CACHE_LIMIT + 5):
         await fares.quote(Stop(str(n)), 1, Stop("X"), 1)
     assert len(fares.entries) == FARE_CACHE_LIMIT
-    assert ("0", "1", "X", "1") not in fares.entries
+    assert ("0", 1, "X", 1) not in fares.entries
+
+
+@pytest.mark.parametrize("rows", [[{}], [None], ROWS["results"][:5]], ids=["no codes", "not rows", "five rows"])
+async def test_a_broken_station_list_never_replaces_a_good_one(rows):
+    upstream = Upstream()
+    cache = cache_for(upstream)
+    good = await cache.get()
+    upstream.stations = {"results": rows}
+    cache.fresh_until = 0
+    assert await cache.get() is good
+    assert cache.degraded
 
 
 @pytest.fixture
-def client(monkeypatch):
-    monkeypatch.setattr(main, "catalog_cache", main.catalog_cache)
-    main.catalog_cache.current = None
-    main.catalog_cache.fresh_until = 0
-    monkeypatch.setattr(main.catalog_cache, "client", Upstream())
+def upstream(monkeypatch):
+    fake = Upstream()
+    monkeypatch.setattr(main.catalog_cache, "client", fake)
+    monkeypatch.setattr(main.fare_cache, "client", fake)
+    monkeypatch.setattr(main.bmrc_client, "get_json", fake.get_json)
 
-    async def quote(*_args, **_kwargs):
-        return {"TValue": 70, "PeakCSCValue": 66, "CSCValue": 63, "GTValue": 60, "FareZone": "1"}
+    def reset():
+        main.catalog_cache.current = None
+        main.catalog_cache.fresh_until = 0
+        main.catalog_cache.degraded = False
+        main.fare_cache.entries.clear()
 
-    monkeypatch.setattr(main.fare_cache, "quote", quote)
+    reset()
+    yield fake
+    reset()
+
+
+@pytest.fixture
+def client(upstream):
     with TestClient(main.app) as test_client:
         yield test_client
-    main.catalog_cache.current = None
-    main.catalog_cache.fresh_until = 0
+
+
+def cdn_seconds(response) -> int:
+    return int(re.search(r"s-maxage=(\d+)", response.headers["cache-control"]).group(1))
 
 
 PLAN = "/api/v1/journeys/plan?from_station_code=WHTM&to_station_code=CBPK"
@@ -131,23 +166,51 @@ PLAN = "/api/v1/journeys/plan?from_station_code=WHTM&to_station_code=CBPK"
         ("/api/v1/lines/PL/stations", 3600),
         ("/api/v1/stations/KGWA", 3600),
         ("/api/v1/stations/search?query=majestic", 3600),
-        (PLAN, 900),
+        ("/api/v1/news", 300),
         ("/api/v1/maps", 86400),
     ],
 )
 def test_cdn_lifetimes(client, path, seconds):
     response = client.get(path)
     assert response.status_code == 200
-    assert f"s-maxage={seconds}" in response.headers["cache-control"]
+    assert cdn_seconds(response) == seconds
 
 
-def test_fares_are_never_served_stale(client):
-    assert "stale" not in client.get(PLAN).headers["cache-control"]
+def test_a_fare_gets_fifteen_minutes_in_total(client, upstream):
+    first = client.get(PLAN)
+    assert 890 <= cdn_seconds(first) <= 900
+    assert "stale" not in first.headers["cache-control"]
+
+    # Ten minutes later another strategy misses the CDN and reuses the quote.
+    key, quote = next(iter(main.fare_cache.entries.items()))
+    main.fare_cache.entries[key] = replace(quote, expires_at=time.monotonic() + 300)
+    later = client.get(PLAN + "&strategy=minimum-interchange")
+    assert upstream.fare_calls == 1
+    assert 290 <= cdn_seconds(later) <= 300
+
+    main.fare_cache.entries[key] = replace(quote, expires_at=time.monotonic() + 0.9)
+    assert client.get(PLAN).headers["cache-control"] == "no-store"
 
 
-def test_an_old_list_is_only_cached_briefly(client, monkeypatch):
-    monkeypatch.setattr(main.catalog_cache, "client", Upstream(fail=True))
-    assert client.get("/api/v1/lines").headers["cache-control"] == "public, max-age=0, s-maxage=60"
+def test_a_fare_with_a_missing_price_is_not_kept(client, upstream):
+    upstream.fare = {"TValue": 70}
+    assert client.get(PLAN).status_code == 502
+    upstream.fare = FARE_ROW
+    assert client.get(PLAN).status_code == 200
+    assert upstream.fare_calls == 2
+
+
+def test_notices_are_not_cached_when_a_feed_is_unreadable(client, upstream):
+    upstream.news = {"results": None}
+    response = client.get("/api/v1/news")
+    assert (response.status_code, response.json()) == (200, [])
+    assert response.headers["cache-control"] == "no-store"
+
+
+def test_an_old_list_is_only_cached_briefly(client, upstream):
+    upstream.fail = True
+    assert cdn_seconds(client.get("/api/v1/lines")) == 60
+    assert cdn_seconds(client.get(PLAN)) == 60
 
 
 @pytest.mark.parametrize("path", ["/api/v1/stations/NOPE", "/api/v1/lines/NOPE/stations", PLAN.replace("CBPK", "WHTM")])

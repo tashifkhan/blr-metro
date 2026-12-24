@@ -38,9 +38,9 @@ def test_plan_uses_recorded_fare_and_origin_parking():
     fares = FareCache(ttl_seconds=900, client=client)
 
     async def run():
-        plan = await plan_journey(catalog(), fares, "whtm", "cbpk", "least-distance")
+        planned = await plan_journey(catalog(), fares, "whtm", "cbpk", "least-distance")
         await client.close()
-        return plan
+        return planned.plan
 
     import asyncio
 
@@ -123,7 +123,8 @@ def test_news_urls_are_absolute_and_deduped():
     )
 
     async def run():
-        items = await list_news(client)
+        items, complete = await list_news(client)
+        assert complete
         await client.close()
         return items
 

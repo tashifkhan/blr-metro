@@ -2,7 +2,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Query, Response
 
-from core.cdn import FARE
+from core.cdn import fare_policy
 from schemas.journey import JourneyPlan
 from services.catalog import CatalogCache
 from services.planner import FareCache, plan_journey
@@ -18,14 +18,15 @@ def bind(cache: CatalogCache, fares: FareCache) -> APIRouter:
         to_station_code: str = Query(..., min_length=1),
         strategy: Literal["least-distance", "minimum-interchange"] = "least-distance",
     ) -> JourneyPlan:
-        response.headers["Cache-Control"] = FARE
         catalog = await cache.get()
-        return await plan_journey(
+        planned = await plan_journey(
             catalog,
             fares,
             from_station_code,
             to_station_code,
             strategy,
         )
+        fare_policy(response, planned.fare_seconds_left, cache.degraded)
+        return planned.plan
 
     return router
