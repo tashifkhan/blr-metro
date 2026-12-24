@@ -4,7 +4,7 @@ import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NavigationProp, RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Text, useTheme } from 'react-native-paper';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../icons/Ionicons';
 import { useStationDetailQuery } from '../hooks';
 import { LoadingState } from '../components/LoadingState';
 import { OfflineNote } from '../components/OfflineNote';

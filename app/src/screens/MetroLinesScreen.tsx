@@ -2,7 +2,7 @@ import { useHaptics } from '../hooks/useHaptics';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../icons/Ionicons';
 import { Text, useTheme } from 'react-native-paper';
 import { useMetroLinesQuery } from '../hooks';
 import { useIsDesktop } from '../hooks/useIsDesktop';
