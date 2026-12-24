@@ -194,8 +194,8 @@ def test_a_fare_gets_fifteen_minutes_in_total(client, upstream):
 
 @pytest.mark.parametrize(
     "broken",
-    [{"TValue": 70}, {**FARE_ROW, "TValue": "NaN"}, {**FARE_ROW, "GTValue": "Infinity"}, {**FARE_ROW, "CSCValue": -1}],
-    ids=["missing", "nan", "infinite", "negative"],
+    [{"TValue": 70}, {**FARE_ROW, "TValue": "NaN"}, {**FARE_ROW, "GTValue": "Infinity"}, {**FARE_ROW, "CSCValue": -1}, {**FARE_ROW, "TValue": True}],
+    ids=["missing", "nan", "infinite", "negative", "boolean"],
 )
 def test_a_fare_with_an_unusable_price_is_not_kept(client, upstream, broken):
     upstream.fare = broken
@@ -205,14 +205,30 @@ def test_a_fare_with_an_unusable_price_is_not_kept(client, upstream, broken):
     assert upstream.fare_calls == 2
 
 
-@pytest.mark.parametrize(
-    "feed", [{"results": None}, {"results": [{"NewsDescriptionEng": "Closure"}]}], ids=["no list", "no id"]
-)
-def test_notices_are_not_cached_when_one_is_unreadable(client, upstream, feed):
-    upstream.news = feed
+GOOD_NOTICE = {"Id": 7, "NewsDescriptionEng": "Late trains"}
+BROKEN_NOTICES = [{"NewsDescriptionEng": "Closure"}, {"Id": "seven"}, None, {"Id": 8, "from_date": 5}]
+
+
+@pytest.mark.parametrize("rows", [None, *([row] for row in BROKEN_NOTICES)])
+def test_unreadable_notices_are_an_error_not_an_empty_list(client, upstream, rows):
+    upstream.news = {"results": rows}
+    response = client.get("/api/v1/news")
+    assert response.status_code == 502
+    assert "cache-control" not in response.headers
+
+
+@pytest.mark.parametrize("row", BROKEN_NOTICES)
+def test_the_notices_that_can_be_read_are_not_cached_without_the_rest(client, upstream, row):
+    upstream.news = {"results": [GOOD_NOTICE, row]}
+    response = client.get("/api/v1/news")
+    assert [item["id"] for item in response.json()] == [7]
+    assert response.headers["cache-control"] == "no-store"
+
+
+def test_no_notices_is_an_answer_when_both_feeds_work(client, upstream):
     response = client.get("/api/v1/news")
     assert (response.status_code, response.json()) == (200, [])
-    assert response.headers["cache-control"] == "no-store"
+    assert cdn_seconds(response) == 300
 
 
 def test_an_old_list_is_only_cached_briefly(client, upstream):

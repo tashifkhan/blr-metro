@@ -3,8 +3,11 @@
 import asyncio
 from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 
+from pydantic import ValidationError
+
 from clients.bmrc import BmrcClient
 from core.config import settings
+from core.errors import UpstreamApiError
 from schemas.news import NewsItem
 
 
@@ -30,12 +33,20 @@ def _absolute(path: object, *, kannada: bool = False) -> str | None:
     return urlunsplit(parts._replace(path=quote(parts.path, safe="/%:@!$&'()*+,;=-._~")))
 
 
-def _item(row: dict) -> NewsItem | None:
-    raw_id = row.get("Id")
-    if raw_id is None:
+def _item(row: object) -> NewsItem | None:
+    """One notice, or None for a row that isn't one."""
+
+    if not isinstance(row, dict):
         return None
+    try:
+        return _read(row)
+    except (KeyError, TypeError, ValueError, ValidationError):
+        return None
+
+
+def _read(row: dict) -> NewsItem:
     return NewsItem(
-        id=int(raw_id),
+        id=int(row["Id"]),
         title=str(row.get("NewsDescriptionEng") or row.get("engLinkText") or "").strip(),
         title_kn=str(row.get("NewsDescriptionKan") or row.get("kanLinkText") or "").strip(),
         from_date=row.get("from_date"),
@@ -48,7 +59,10 @@ def _item(row: dict) -> NewsItem | None:
 
 
 async def list_news(client: BmrcClient) -> tuple[list[NewsItem], bool]:
-    """The notices, and whether every one in both feeds could be read."""
+    """The notices, and whether every one in both feeds could be read.
+
+    Raises UpstreamApiError when something was unreadable and nothing is left.
+    """
 
     complete = True
     latest, marquee = await asyncio.gather(
@@ -78,4 +92,7 @@ async def list_news(client: BmrcClient) -> tuple[list[NewsItem], bool]:
                     "pdf_url_kn": existing.pdf_url_kn or item.pdf_url_kn,
                 }
             )
+    if not complete and not merged:
+        # The app would save an empty list and say there are no notices.
+        raise UpstreamApiError("BMRCL notices could not be read.")
     return sorted(merged.values(), key=lambda item: item.id, reverse=True), complete
