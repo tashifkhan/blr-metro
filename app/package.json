@@ -10,7 +10,8 @@
     "build:web": "EXPO_NO_DOTENV=1 expo export --platform web --output-dir dist",
     "preview:web": "wrangler dev",
     "deploy:web": "bun run build:web && wrangler deploy",
-    "vercel-build": "bun run build:web"
+    "vercel-build": "bun run build:web",
+    "postbuild:web": "bun scripts/list-later-files.mjs"
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",
