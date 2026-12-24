@@ -67,12 +67,6 @@
         "projectId": "1180a0a3-6688-42d3-a80a-d21cd31459d6"
       }
     },
-    "runtimeVersion": {
-      "policy": "appVersion"
-    },
-    "updates": {
-      "url": "https://u.expo.dev/1180a0a3-6688-42d3-a80a-d21cd31459d6"
-    },
     "owner": "khan_tashif"
   }
 }
