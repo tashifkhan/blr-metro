@@ -1,8 +1,5 @@
 // Station names that are initialisms and must stay in capitals.
-const ACRONYMS = new Set([
-  'AIIMS', 'DLF', 'GTB', 'IFFCO', 'IGI', 'IIT', 'INA', 'ISBT', 'ITO', 'JLN', 'MG', 'NIA', 'NSIC',
-  'DDA', 'ESI', 'IGNOU', 'NHPC', 'NSEZ', 'KG',
-]);
+const ACRONYMS = new Set(['BTM', 'JP', 'MG', 'NS', 'SG']);
 
 function titleWord(word: string): string {
   const upper = word.toUpperCase();
