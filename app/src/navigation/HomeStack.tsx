@@ -2,11 +2,10 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useStackScreenOptions } from './useStackScreenOptions';
 
 import { HomeScreen } from '../screens/HomeScreen';
-import { JourneyResultsScreen } from '../screens/JourneyResultsScreen';
-import { StationDetailScreen } from '../screens/StationDetailScreen';
 import { AppearanceScreen } from '../screens/AppearanceScreen';
 import { SettingsScreen } from '../screens/SettingsScreen';
 import { AboutScreen } from '../screens/AboutScreen';
+import { getJourneyResults, getStationDetail } from '../screens/deferred';
 import type { HomeStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<HomeStackParamList>();
@@ -17,10 +16,10 @@ export function HomeStack() {
   return (
     <Stack.Navigator screenOptions={screenOptions}>
       <Stack.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
-      <Stack.Screen name="JourneyResults" component={JourneyResultsScreen} options={{ title: '' }} />
+      <Stack.Screen name="JourneyResults" getComponent={getJourneyResults} options={{ title: '' }} />
       <Stack.Screen
         name="StationDetail"
-        component={StationDetailScreen}
+        getComponent={getStationDetail}
         options={({ route }) => ({ title: route.params.stationName })}
       />
       <Stack.Screen name="Settings" component={SettingsScreen} options={{ title: 'Settings' }} />
