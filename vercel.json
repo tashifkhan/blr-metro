@@ -84,11 +84,15 @@
       "handle": "filesystem"
     },
     {
-      "src": "/(?:journey|saved|settings|appearance|search)(?:/.*)?",
+      "src": "/(?:saved/)?journey/[^/]+/[^/]+/?",
       "dest": "/app.html"
     },
     {
-      "src": "/(?:lines|map)/station/.*",
+      "src": "/(?:saved|lines|map|search)/station/[^/]+/?",
+      "dest": "/app.html"
+    },
+    {
+      "src": "/(?:saved|search|appearance|settings|settings/appearance)/?",
       "dest": "/app.html"
     },
     {

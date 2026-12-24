@@ -53,16 +53,16 @@ export function headForRoute(
     case 'About':
       return ABOUT;
     case 'StationDetail': {
-      const code = text('stationCode');
+      const code = text('stationCode').toUpperCase();
       return stationHead(code, nameOf(stations, code) ?? (text('stationName') || code));
     }
     case 'LineStations': {
-      const code = text('lineCode');
+      const code = text('lineCode').toUpperCase();
       return lineHead(code, nameOf(lines, code) ?? (text('lineName') || code));
     }
     case 'JourneyResults': {
-      const from = nameOf(stations, text('fromCode')) ?? text('fromName');
-      const to = nameOf(stations, text('toCode')) ?? text('toName');
+      const from = nameOf(stations, text('fromCode').toUpperCase()) ?? text('fromName');
+      const to = nameOf(stations, text('toCode').toUpperCase()) ?? text('toName');
       return { title: from && to ? `${from} to ${to} by metro | ${SITE_NAME}` : SITE_NAME, path: null };
     }
     default:
