@@ -15,10 +15,23 @@ import { queryKeys } from './queryKeys';
 const NON_ALPHANUMERIC_REGEX = /[^A-Z0-9]/g;
 
 /**
+ * A query result with some fields replaced.
+ *
+ * React Query notes which fields a screen reads and renders it again only when
+ * one of those changes. Spreading the result reads all of them, so screens
+ * rendered each time any fetch started or finished. Inheriting from the result
+ * leaves each read to the screen.
+ */
+function withFields<Q extends object, F extends object>(query: Q, fields: F): Omit<Q, keyof F> & F {
+  return Object.create(query, Object.getOwnPropertyDescriptors(fields));
+}
+
+/**
  * Run a catalog query and hand screens the payload, not the cache envelope.
  *
- * `isOfflineCopy` is true only when the payload was served from storage
- * because the network failed. Screens use it to say the copy may be old.
+ * `isOfflineCopy` is true when the network failed and the payload is an
+ * earlier answer, from storage or still in memory. Screens use it to say the
+ * copy may be old.
  */
 export function useCachedQuery<T>(
   options: Omit<Parameters<typeof useQuery<Cached<T>>>[0], 'queryFn'> & {
@@ -36,6 +49,7 @@ export function useCachedQuery<T>(
   // is first created, which is before this read resolves. Set the data once
   // it arrives, but never over a response that landed in the meantime.
   useEffect(() => {
+    if (client.getQueryData(queryKey) !== undefined) return;
     let cancelled = false;
     void readCache().then((stored) => {
       if (cancelled || !stored) return;
@@ -58,11 +72,10 @@ export function useCachedQuery<T>(
     staleTime: catalogStaleTime,
   });
 
-  return {
-    ...query,
+  return withFields(query, {
     data: query.data?.data,
     isOfflineCopy: query.data?.fromCache === true,
-  };
+  });
 }
 
 function normalizeForFuzzyMatch(value: string): string {
@@ -368,12 +381,11 @@ export function useJourneyPlanCachedQuery(
     placeholderData: keepPreviousData,
   });
 
-  return {
-    ...query,
+  return withFields(query, {
     data: query.data?.data,
-    /** Set when this plan was read from storage rather than planned just now. */
+    /** Set when this is an earlier plan, because planning it again failed. */
     savedAt: query.data?.fromCache ? query.data.savedAt : null,
-  };
+  });
 }
 
 export function usePopularRoutesQuery(limit = 5) {

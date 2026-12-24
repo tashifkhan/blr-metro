@@ -10,7 +10,7 @@ import { apiClient } from './src/api/client';
 import { queryClient } from './src/api/queryClient';
 import { DIProvider } from './src/di/DIContext';
 import { createServiceContainer } from './src/di/container';
-import { ThemeProvider, useAppTheme, useFocusRing, useBrowserChrome } from './src/theme';
+import { ThemeProvider, useAppTheme, useSettings, useFocusRing, useBrowserChrome } from './src/theme';
 import { GestureRoot } from './src/components/GestureRoot';
 import { preloadDeferredScreens } from './src/screens/deferred';
 import { useIsDesktop } from './src/hooks/useIsDesktop';
@@ -58,7 +58,8 @@ function AppNavigation() {
 }
 
 function AppInner() {
-  const { paperTheme, navTheme, isDark, settingsLoaded } = useAppTheme();
+  const { paperTheme, navTheme, isDark } = useAppTheme();
+  const { settingsLoaded } = useSettings();
 
   useFocusRing(paperTheme.colors.primary);
   useBrowserChrome(isDark, paperTheme.colors.background, settingsLoaded);

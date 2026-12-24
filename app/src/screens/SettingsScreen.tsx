@@ -4,7 +4,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useTheme } from 'react-native-paper';
 import { Card } from '../components/Card';
 import { SettingDivider, SettingRow } from '../components/SettingRow';
-import { useAppTheme } from '../theme/ThemeContext';
+import { useSettings } from '../theme/ThemeContext';
 import type { HomeStackParamList } from '../navigation/types';
 import { spacing } from '../theme';
 
@@ -16,7 +16,7 @@ const MODE_NAMES = { system: 'follows the system', light: 'light', dark: 'dark' 
 export function SettingsScreen() {
   const navigation = useNavigation<Nav>();
   const theme = useTheme();
-  const { settings } = useAppTheme();
+  const { settings } = useSettings();
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: theme.colors.background }} contentContainerStyle={styles.content}>
