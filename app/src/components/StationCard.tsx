@@ -7,21 +7,13 @@ import { shortLineName } from './StationLineChip';
 import { useAppTheme } from '../theme/ThemeContext';
 import { spacing, shape, emphasis } from '../theme';
 import { stationName } from '../utils/format';
-import type { StationLineBadge } from '../types';
+import type { StationSearchResult } from '../types';
 import { useAdaptedStyles } from '../theme/useAdaptedStyles';
 
-interface StationLike {
-  station_name: string;
-  /** Kannada name, printed under the English one. */
-  station_name_kn?: string;
-  station_code: string;
-  interchange?: boolean;
-  metro_lines?: StationLineBadge[];
-}
-
 interface Props {
-  station: StationLike;
-  onPress?: () => void;
+  station: StationSearchResult;
+  /** Pass a stable function: the card is memoised and lists hold many. */
+  onPress: (station: StationSearchResult) => void;
   showChevron?: boolean;
   selected?: boolean;
   /** First and last rows of a group get the large outer corners. */
@@ -51,9 +43,9 @@ export const StationCard = memo(function StationCard({
   const outer = look.style === 'material' ? shape.xl : look.radius.hero;
   const inner = look.style === 'material' ? shape.sm : 0;
 
-  const lines = station.metro_lines ?? [];
+  const lines = station.metro_lines;
   const colors = Array.from(new Set(lines.map((l) => l.primary_color_code).filter(Boolean))).slice(0, 4);
-  const isInterchange = Boolean(station.interchange) || colors.length > 1;
+  const isInterchange = colors.length > 1;
   const name = stationName(station.station_name);
 
   const corners = {
@@ -69,7 +61,7 @@ export const StationCard = memo(function StationCard({
         radius={first || last ? outer : inner}
         haptic={showChevron ? 'navigate' : 'select'}
         accessibilityState={{ selected }}
-        onPress={onPress}
+        onPress={() => onPress(station)}
         accessibilityLabel={`${name}, code ${station.station_code}${
           isInterchange ? ', interchange station' : ''
         }`}
@@ -130,7 +122,7 @@ export const StationCard = memo(function StationCard({
           </View>
           {selected ? (
             <Ionicons name="checkmark" size={20} color={theme.colors.onSecondaryContainer} />
-          ) : showChevron && onPress ? (
+          ) : showChevron ? (
             <Ionicons name="chevron-forward" size={18} color={theme.colors.onSurfaceVariant} />
           ) : null}
         </View>

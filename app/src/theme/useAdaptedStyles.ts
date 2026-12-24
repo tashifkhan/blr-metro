@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { useAppTheme } from './ThemeContext';
 import type { Look } from './look';
 
@@ -34,8 +33,16 @@ export function adaptCorner(look: Look, value: number, style: StyleObject): numb
   return look.radius.badge;
 }
 
+/** Sheets already translated, so a list of rows shares one instead of each making its own. */
+const adapted = new WeakMap<object, Map<Look['style'], object>>();
+
 export function adaptStyles<T extends object>(styles: T, look: Look): T {
   if (look.style === 'material') return styles;
+  let byLook = adapted.get(styles);
+  if (!byLook) adapted.set(styles, (byLook = new Map()));
+  const cached = byLook.get(look.style);
+  if (cached) return cached as T;
+
   const out: Record<string, StyleObject> = {};
   for (const [name, style] of Object.entries(styles as Record<string, StyleObject>)) {
     let next: StyleObject | null = null;
@@ -50,6 +57,7 @@ export function adaptStyles<T extends object>(styles: T, look: Look): T {
     }
     out[name] = next ?? style;
   }
+  byLook.set(look.style, out);
   return out as T;
 }
 
@@ -59,5 +67,5 @@ export function adaptStyles<T extends object>(styles: T, look: Look): T {
  */
 export function useAdaptedStyles<T extends object>(styles: T): T {
   const { look } = useAppTheme();
-  return useMemo(() => adaptStyles(styles, look), [styles, look]);
+  return adaptStyles(styles, look);
 }

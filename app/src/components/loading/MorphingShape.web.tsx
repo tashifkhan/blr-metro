@@ -1,25 +1,27 @@
-import { useEffect, useRef, useState } from 'react';
-import { Path } from 'react-native-svg';
+import { useEffect, useRef } from 'react';
 import type { ShapeProps } from './MorphingShape';
 import { frameAt, morphPath } from './shapes';
 
+function pathAt(elapsed: number, radius: number, c: number): string {
+  const f = frameAt(elapsed);
+  return morphPath(f.from, f.to, f.progress, f.rotation, radius, c, c);
+}
+
 /**
- * A requestAnimationFrame loop that only re-renders this path. It shows while
- * the map's code loads, so it can't depend on Reanimated, which is part of it.
+ * Writes the path straight to the element each frame, so a loading screen
+ * costs no React renders. It shows while the map's code loads, so it can't
+ * depend on Reanimated, which is part of that download.
  */
 export function MorphingShape({ radius, c, fill }: ShapeProps) {
-  const [elapsed, setElapsed] = useState(0);
-  const start = useRef<number | null>(null);
+  const path = useRef<SVGPathElement>(null);
   useEffect(() => {
-    let frame = 0;
-    const tick = (now: number) => {
-      if (start.current === null) start.current = now;
-      setElapsed(now - start.current);
+    let start = 0;
+    let frame = requestAnimationFrame(function tick(now) {
+      start ||= now;
+      path.current?.setAttribute('d', pathAt(now - start, radius, c));
       frame = requestAnimationFrame(tick);
-    };
-    frame = requestAnimationFrame(tick);
+    });
     return () => cancelAnimationFrame(frame);
-  }, []);
-  const f = frameAt(elapsed);
-  return <Path d={morphPath(f.from, f.to, f.progress, f.rotation, radius, c, c)} fill={fill} />;
+  }, [radius, c]);
+  return <path ref={path} d={pathAt(0, radius, c)} fill={fill} />;
 }

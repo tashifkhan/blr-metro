@@ -8,7 +8,7 @@ import { Text, useTheme } from 'react-native-paper';
 import {
   usePopularRoutesQuery,
   useStationPicker,
-  useStationSearchQuery,
+  useStationsQuery,
 } from '../hooks';
 import { useIsDesktop } from '../hooks/useIsDesktop';
 import { StationPicker } from '../components/StationPicker';
@@ -45,7 +45,7 @@ export function HomeScreen() {
   const toPicker = useStationPicker();
   const popularRoutes = usePopularRoutesQuery(5);
   const saved = useSaved();
-  const { data: allStations } = useStationSearchQuery('');
+  const { data: allStations } = useStationsQuery();
   const tabs = navigation.getParent<NavigationProp<RootTabParamList>>();
 
   // "Route from here" on a station, or a saved place, lands here with From

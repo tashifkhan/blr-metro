@@ -29,3 +29,9 @@ test('dots and station markers stay round', () => {
   assert.equal(s.dot.borderRadius, 4);
   assert.equal(s.marker.borderRadius, 10);
 });
+
+test('every component gets the same translated sheet', () => {
+  const sheet = { card: { borderRadius: 28 } };
+  assert.equal(mod.adaptStyles(sheet, studio), mod.adaptStyles(sheet, studio));
+  assert.notEqual(mod.adaptStyles(sheet, studio), mod.adaptStyles(sheet, plain));
+});

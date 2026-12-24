@@ -131,12 +131,10 @@ export function MetroMapScreen() {
   );
 
   const selectFromMap = useCallback((code: string | null) => {
-    if (searching) {
-      Keyboard.dismiss();
-      setSearching(false);
-    }
+    Keyboard.dismiss();
+    setSearching(false);
     select(code);
-  }, [searching, select]);
+  }, [select]);
 
   const pickResult = (station: MapStation) => {
     Keyboard.dismiss();

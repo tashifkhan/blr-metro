@@ -234,10 +234,16 @@ interface IndexedStation {
 
 /**
  * Uppercasing and splitting a name is most of the cost of a keystroke, and
- * the catalog does not change while someone is typing. Done once per catalog.
+ * the catalog does not change while someone is typing. Done once per catalog,
+ * and shared by every search field.
  */
+const indexes = new WeakMap<StationSearchResult[], IndexedStation[]>();
+const NO_STATIONS: StationSearchResult[] = [];
+
 function indexStations(stations: StationSearchResult[]): IndexedStation[] {
-  return stations.map((station) => {
+  const existing = indexes.get(stations);
+  if (existing) return existing;
+  const index = stations.map((station) => {
     const name = station.station_name.toUpperCase();
     const code = station.station_code.toUpperCase();
     return {
@@ -252,6 +258,8 @@ function indexStations(stations: StationSearchResult[]): IndexedStation[] {
         .filter((token) => token.length > 0),
     };
   });
+  indexes.set(stations, index);
+  return index;
 }
 
 function scoreIndexed(entry: IndexedStation, query: string): number | null {
@@ -266,10 +274,7 @@ function scoreIndexed(entry: IndexedStation, query: string): number | null {
 }
 
 function filterStations(index: IndexedStation[], query: string): StationSearchResult[] {
-  const normalizedQuery = query.trim().toUpperCase();
-  if (!normalizedQuery) {
-    return index.map((entry) => entry.station);
-  }
+  const normalizedQuery = query.toUpperCase();
 
   return index
     .map((entry) => ({
@@ -287,8 +292,8 @@ function filterStations(index: IndexedStation[], query: string): StationSearchRe
     .map((entry) => entry.station);
 }
 
-/** The station list, painted from storage first. The app searches it locally. */
-function useAllStationsQuery() {
+/** Every station, painted from storage first. */
+export function useStationsQuery() {
   const { dmrcService } = useDI();
 
   const cachedStationsQuery = useQuery({
@@ -329,22 +334,14 @@ export function useNotificationsQuery() {
 
 export function useStationSearchQuery(query: string) {
   const normalizedQuery = query.trim();
-  const allStationsQuery = useAllStationsQuery();
+  const { data: stations = NO_STATIONS, isLoading } = useStationsQuery();
 
-  const index = useMemo(
-    () => indexStations(allStationsQuery.data ?? []),
-    [allStationsQuery.data],
+  const data = useMemo(
+    () => (normalizedQuery ? filterStations(indexStations(stations), normalizedQuery) : stations),
+    [stations, normalizedQuery],
   );
 
-  const filteredResults = useMemo(
-    () => filterStations(index, normalizedQuery),
-    [index, normalizedQuery],
-  );
-
-  return {
-    ...allStationsQuery,
-    data: filteredResults,
-  };
+  return { data, isLoading };
 }
 
 export function useJourneyPlanCachedQuery(
