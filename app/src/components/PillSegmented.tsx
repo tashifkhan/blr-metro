@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Touchable } from './Touchable';
 import { useAppTheme } from '../theme/ThemeContext';
 import { emphasis, spacing } from '../theme';
@@ -11,7 +10,6 @@ import { useAdaptedStyles } from '../theme/useAdaptedStyles';
 export interface PillOption<T extends string> {
   value: T;
   label: string;
-  icon?: keyof typeof Ionicons.glyphMap;
   accessibilityLabel?: string;
 }
 
@@ -19,11 +17,10 @@ interface Props<T extends string> {
   options: PillOption<T>[];
   value: T;
   onChange: (value: T) => void;
-  /** Shorter track for app bars and tight rows. */
-  compact?: boolean;
   accessibilityLabel?: string;
 }
 
+const HEIGHT = 48;
 const INSET = 4;
 
 /**
@@ -37,7 +34,6 @@ export function PillSegmented<T extends string>({
   options,
   value,
   onChange,
-  compact = false,
   accessibilityLabel,
 }: Props<T>) {
   const styles = useAdaptedStyles(baseStyles);
@@ -53,11 +49,10 @@ export function PillSegmented<T extends string>({
   }, [index, offset]);
 
   const segment = width > 0 ? (width - INSET * 2) / options.length : 0;
-  const height = compact ? 36 : 48;
 
   return (
     <View
-      style={[styles.track, { backgroundColor: fills.containerHigh, height }]}
+      style={[styles.track, { backgroundColor: fills.containerHigh }]}
       onLayout={(e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width)}
       accessibilityRole="radiogroup"
       accessibilityLabel={accessibilityLabel}
@@ -96,10 +91,9 @@ export function PillSegmented<T extends string>({
               accessibilityState={{ selected }}
               accessibilityLabel={option.accessibilityLabel ?? option.label}
             >
-              <View style={[styles.option, { height: height - INSET * 2 }]}>
-                {option.icon ? <Ionicons name={option.icon} size={compact ? 15 : 17} color={color} /> : null}
+              <View style={styles.option}>
                 <Text
-                  variant={compact ? 'labelMedium' : 'labelLarge'}
+                  variant="labelLarge"
                   numberOfLines={1}
                   style={[selected ? emphasis.strong : emphasis.medium, { color }]}
                 >
@@ -117,6 +111,7 @@ export function PillSegmented<T extends string>({
 const baseStyles = StyleSheet.create({
   track: {
     flexDirection: 'row',
+    height: HEIGHT,
     borderRadius: 999,
     padding: INSET,
   },
@@ -134,7 +129,7 @@ const baseStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
+    height: HEIGHT - INSET * 2,
     paddingHorizontal: spacing.sm,
   },
 });

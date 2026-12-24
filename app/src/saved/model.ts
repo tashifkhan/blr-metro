@@ -44,10 +44,6 @@ function sameCode(a: string, b: string): boolean {
   return a.trim().toUpperCase() === b.trim().toUpperCase();
 }
 
-export function tripKey(fromCode: string, toCode: string): string {
-  return `${fromCode.trim().toUpperCase()}>${toCode.trim().toUpperCase()}`;
-}
-
 export function isTripSaved(state: SavedState, fromCode: string, toCode: string): boolean {
   return state.trips.some((t) => sameCode(t.from.code, fromCode) && sameCode(t.to.code, toCode));
 }

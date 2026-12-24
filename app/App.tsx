@@ -16,7 +16,6 @@ import { RootTabs } from './src/navigation/RootTabs';
 import { DesktopRoot } from './src/navigation/DesktopRoot';
 import { navigationLinking } from './src/navigation/linking';
 import type { RootTabParamList } from './src/navigation/types';
-import { MetroNetworkProvider, useMetroNetwork } from './src/network';
 import { SavedProvider, useSaved } from './src/saved/SavedContext';
 import { notifyScreenSettled, setCanGoBack } from './modules/predictive-back';
 
@@ -40,11 +39,10 @@ function syncPredictiveBack() {
 }
 
 function AppNavigation() {
-  const { isLoaded } = useMetroNetwork();
   const { loaded: savedLoaded } = useSaved();
   const isDesktop = useIsDesktop();
 
-  if (!isLoaded || !savedLoaded) {
+  if (!savedLoaded) {
     return null;
   }
 
@@ -92,15 +90,13 @@ export default function App() {
     <GestureHandlerRootView>
       <SafeAreaProvider>
         <ThemeProvider>
-          <MetroNetworkProvider>
-            <DIProvider container={container}>
-              <QueryClientProvider client={queryClient}>
-                <SavedProvider>
-                  <AppInner />
-                </SavedProvider>
-              </QueryClientProvider>
-            </DIProvider>
-          </MetroNetworkProvider>
+          <DIProvider container={container}>
+            <QueryClientProvider client={queryClient}>
+              <SavedProvider>
+                <AppInner />
+              </SavedProvider>
+            </QueryClientProvider>
+          </DIProvider>
         </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

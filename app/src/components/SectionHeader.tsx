@@ -1,33 +1,27 @@
 import { StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
-import type Ionicons from '@expo/vector-icons/Ionicons';
 import { Touchable } from './Touchable';
 import { spacing, radius, emphasis } from '../theme';
 
 interface Props {
   title: string;
-  /** Optional leading glyph. */
-  icon?: keyof typeof Ionicons.glyphMap;
   /** Trailing tally, e.g. the number of items in the section. */
   count?: number;
   action?: string;
   onAction?: () => void;
-  /** Set when the header sits in a full-bleed list rather than a padded parent. */
-  inset?: boolean;
 }
 
 /**
  * Section heading.
  *
  * A sentence-case title in the M3 title size with a plain text action on the
- * right. `icon` is still accepted so call sites don't churn, but headings no
- * longer draw it: a glyph on every heading competed with the content below.
+ * right. No glyph: one on every heading competed with the content below.
  */
-export function SectionHeader({ title, count, action, onAction, inset = false }: Props) {
+export function SectionHeader({ title, count, action, onAction }: Props) {
   const theme = useTheme();
 
   return (
-    <View style={[styles.container, inset && styles.insetContainer]}>
+    <View style={styles.container}>
       <Text
         variant="titleMedium"
         accessibilityRole="header"
@@ -66,9 +60,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     paddingVertical: spacing.sm,
-  },
-  insetContainer: {
-    paddingHorizontal: spacing.base,
   },
   title: {
     flex: 1,

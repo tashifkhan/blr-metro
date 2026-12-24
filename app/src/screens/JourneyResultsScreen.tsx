@@ -13,7 +13,6 @@ import {
 } from '../hooks';
 import { StrategyToggle } from '../components/StrategyToggle';
 import { RouteSegmentView } from '../components/RouteSegmentView';
-import { TransferSegmentView } from '../components/TransferSegmentView';
 import { TicketPass } from '../components/TicketPass';
 import { SectionHeader } from '../components/SectionHeader';
 import { LoadingState } from '../components/LoadingState';
@@ -222,8 +221,7 @@ export function JourneyResultsScreen() {
   }
   if (!plan) return <ErrorState message="No route data available" />;
 
-  const rideLegs = plan.legs.filter((leg) => leg.kind !== 'transfer');
-  const changes = Math.max(0, rideLegs.length - 1);
+  const changes = Math.max(0, plan.legs.length - 1);
   const colorFor = (lineName: string, explicit: string | null) =>
     explicit ?? lineColorMap.get(normalizeLineKey(lineName)) ?? theme.colors.primary;
 
@@ -281,7 +279,7 @@ export function JourneyResultsScreen() {
         {savedAt !== null && !isPlaceholderData ? <OfflineNote message={savedLabel} /> : null}
 
         {/* Headline. Each station name opens the picker to change it. */}
-        <Reveal index={0} replayOnFocus={false}>
+        <Reveal index={0}>
           <View style={styles.head}>
             <Text
               variant="headlineMedium"
@@ -311,7 +309,7 @@ export function JourneyResultsScreen() {
           </View>
         </Reveal>
 
-        <Reveal index={1} replayOnFocus={false}>
+        <Reveal index={1}>
           <View style={styles.chips}>
             {chips.map((chip) => {
               const fg =
@@ -345,7 +343,7 @@ export function JourneyResultsScreen() {
             return the same route everywhere, so this stays hidden until they
             actually differ. */}
         {plan.strategies_differ === true ? (
-          <Reveal index={1} replayOnFocus={false}>
+          <Reveal index={1}>
             <Animated.View style={{ transform: [{ translateX: swipeHint }] }}>
               <StrategyToggle active={strategy} onChange={setStrategy} />
             </Animated.View>
@@ -353,37 +351,33 @@ export function JourneyResultsScreen() {
         ) : null}
 
         {/* The trip on the network map, like the map tab but framed on this route. */}
-        <Reveal index={1} replayOnFocus={false}>
+        <Reveal index={1}>
           <RouteMap
             legs={plan.legs}
             colorFor={(leg) => colorFor(leg.line_name, leg.line_color)}
             onOpenMap={() =>
               navigation.getParent<NavigationProp<RootTabParamList>>()?.navigate('MapTab', {
                 screen: 'MetroMap',
-                params: { focusCode: rideLegs[0]?.from_station_code ?? fromCode },
+                params: { focusCode: plan.legs[0]?.from_station_code ?? fromCode },
               })
             }
           />
         </Reveal>
 
-        <Reveal index={4} replayOnFocus={false}>
+        <Reveal index={4}>
           <View style={[styles.timeline, { backgroundColor: fills.containerLow }]}>
-            {plan.legs.map((leg, index) =>
-              leg.kind === 'transfer' ? (
-                <TransferSegmentView key={`transfer-${leg.from_station}-${index}`} leg={leg} />
-              ) : (
-                <RouteSegmentView
-                  key={`${leg.line_name}-${leg.from_station}-${index}`}
-                  leg={leg}
-                  lineColor={colorFor(leg.line_name, leg.line_color)}
-                  isLast={index === plan.legs.length - 1}
-                  stationCodeMap={stationCodeMap}
-                  onStationPress={(code, name) =>
-                    navigation.navigate('StationDetail', { stationCode: code, stationName: name })
-                  }
-                />
-              ),
-            )}
+            {plan.legs.map((leg, index) => (
+              <RouteSegmentView
+                key={`${leg.line_name}-${leg.from_station}-${index}`}
+                leg={leg}
+                lineColor={colorFor(leg.line_name, leg.line_color)}
+                isLast={index === plan.legs.length - 1}
+                stationCodeMap={stationCodeMap}
+                onStationPress={(code, name) =>
+                  navigation.navigate('StationDetail', { stationCode: code, stationName: name })
+                }
+              />
+            ))}
           </View>
         </Reveal>
 

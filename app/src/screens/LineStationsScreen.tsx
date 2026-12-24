@@ -10,18 +10,14 @@ import { LoadingState } from '../components/LoadingState';
 import { OfflineNote } from '../components/OfflineNote';
 import { ErrorState } from '../components/ErrorState';
 import { Touchable } from '../components/Touchable';
-import {
-  LineGlyph,
-  lineGlyph,
-  lineStationName,
-  lineTitle,
-  terminalName,
-} from '../components/LineGlyph';
+import { LineGlyph, lineGlyph } from '../components/LineGlyph';
+import { shortLineName } from '../components/StationLineChip';
 import { useAppTheme } from '../theme/ThemeContext';
 import type { StationByLineItem, StationLineBadge } from '../types';
 import type { NetworkStackParamList } from '../navigation/types';
 import { spacing, shape, emphasis, onColor } from '../theme';
 import { useAdaptedStyles } from '../theme/useAdaptedStyles';
+import { stationName } from '../utils/format';
 
 type Nav = NativeStackNavigationProp<NetworkStackParamList, 'LineStations'>;
 type Route = RouteProp<NetworkStackParamList, 'LineStations'>;
@@ -32,12 +28,6 @@ const MARKER = 20;
 const ROW_PAD_TOP = 14;
 /** Vertical centre of the marker, measured from the top of a row. */
 const MARKER_CENTRE = ROW_PAD_TOP + MARKER / 2;
-
-/** "Yellow Line" to "Yellow", for the small chips on interchange rows. */
-function shortName(line: StationLineBadge): string {
-  const name = (line.line_color || line.line_name).replace(/\s+line$/i, '').trim();
-  return /^[A-Z]{2,5}$/.test(name) ? line.line_name : name;
-}
 
 function StationRow({
   station,
@@ -59,7 +49,7 @@ function StationRow({
   const { fills } = useAppTheme();
   const isTerminus = isFirst || isLast;
   const showInterchange = station.interchange || others.length > 0;
-  const name = lineStationName(station.station_name);
+  const name = stationName(station.station_name);
 
   return (
     <View
@@ -75,7 +65,7 @@ function StationRow({
         onPress={onPress}
         accessibilityLabel={`${name}${isTerminus ? ', terminus' : ''}${
           showInterchange
-            ? `, change for ${others.map((line) => shortName(line)).join(', ') || 'another line'}`
+            ? `, change for ${others.map((line) => shortLineName(line.line_name)).join(', ') || 'another line'}`
             : ''
         }`}
       >
@@ -132,7 +122,7 @@ function StationRow({
                       variant="labelMedium"
                       style={[emphasis.strong, { color: onColor(line.primary_color_code) }]}
                     >
-                      {shortName(line)}
+                      {shortLineName(line.line_name)}
                     </Text>
                   </View>
                 ))}
@@ -201,7 +191,7 @@ export function LineStationsScreen() {
   const interchanges = stations.filter(
     (station) => station.interchange || othersByCode.has(station.station_code.trim().toUpperCase()),
   ).length;
-  const title = line ? lineTitle(line) : lineName;
+  const title = line?.name ?? lineName;
   const first = stations[0]?.station_name ?? line?.start_station;
   const last = stations[total - 1]?.station_name ?? line?.end_station;
 
@@ -212,7 +202,7 @@ export function LineStationsScreen() {
         <View style={styles.heroTop}>
           <LineGlyph
             color={lineColor}
-            glyph={line ? lineGlyph(line) : lineName.replace(/^Line\s+/i, '').charAt(0)}
+            glyph={lineGlyph(line ?? { name: lineName })}
             size={56}
           />
           <View style={styles.heroText}>
@@ -224,7 +214,7 @@ export function LineStationsScreen() {
             </Text>
             {first && last ? (
               <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-                {terminalName(first)} to {terminalName(last)}
+                {stationName(first)} to {stationName(last)}
               </Text>
             ) : null}
           </View>
@@ -269,7 +259,7 @@ export function LineStationsScreen() {
           onPress={() =>
             navigation.navigate('StationDetail', {
               stationCode: item.station_code,
-              stationName: lineStationName(item.station_name),
+              stationName: stationName(item.station_name),
             })
           }
         />
@@ -318,9 +308,6 @@ const baseStyles = StyleSheet.create({
     height: 32,
     paddingHorizontal: spacing.md,
     borderRadius: 10,
-  },
-  chipOutline: {
-    borderWidth: 1,
   },
   rowShell: {
     paddingHorizontal: spacing.sm,

@@ -1,20 +1,11 @@
 import { getDb } from './database';
+import { isPlannedJourney, journeyKey, type StoredJourney } from './storedJourney';
 import type {
-  JourneyScope,
   PlannedJourney,
   PopularRouteEntry,
   PopularRouteRecord,
   RouteStrategy,
 } from '../types';
-
-function buildRouteKey(
-  fromStationCode: string,
-  toStationCode: string,
-  strategy: RouteStrategy,
-  scope: JourneyScope = 'dmrc',
-): string {
-  return `${scope}:${fromStationCode.trim().toUpperCase()}_${toStationCode.trim().toUpperCase()}_${strategy}`;
-}
 
 function toEntry(record: PopularRouteRecord): PopularRouteEntry {
   return {
@@ -26,36 +17,15 @@ function toEntry(record: PopularRouteRecord): PopularRouteEntry {
   };
 }
 
-import type { StoredJourney } from './storedJourney';
-
-function isPlannedJourney(value: unknown): value is PlannedJourney {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-  const candidate = value as Partial<PlannedJourney>;
-  return (
-    typeof candidate.source === 'string' &&
-    typeof candidate.strategy === 'string' &&
-    typeof candidate.station_count === 'number' &&
-    typeof candidate.total_time === 'string' &&
-    Array.isArray(candidate.legs) &&
-    typeof candidate.fare === 'object' &&
-    candidate.fare !== null
-  );
-}
-
 export const popularRoutesRepository = {
-  buildRouteKey,
-
   async savePlannedJourney(
     fromStationCode: string,
     toStationCode: string,
     strategy: RouteStrategy,
     plan: PlannedJourney,
-    scope: JourneyScope = 'dmrc',
   ): Promise<void> {
     const db = await getDb();
-    const routeKey = buildRouteKey(fromStationCode, toStationCode, strategy, scope);
+    const routeKey = journeyKey(fromStationCode, toStationCode, strategy);
     const fromCode = fromStationCode.trim().toUpperCase();
     const toCode = toStationCode.trim().toUpperCase();
     const payloadJson = JSON.stringify(plan);
@@ -86,26 +56,14 @@ export const popularRoutesRepository = {
     fromStationCode: string,
     toStationCode: string,
     strategy: RouteStrategy,
-    scope: JourneyScope = 'dmrc',
   ): Promise<StoredJourney | null> {
     const db = await getDb();
-    const routeKey = buildRouteKey(fromStationCode, toStationCode, strategy, scope);
+    const routeKey = journeyKey(fromStationCode, toStationCode, strategy);
 
-    let row = await db.getFirstAsync<PopularRouteRecord>(
+    const row = await db.getFirstAsync<PopularRouteRecord>(
       'SELECT * FROM popular_routes WHERE route_key = ? LIMIT 1',
       [routeKey],
     );
-
-    // Keep pre-multi-network DMRC cache entries readable.
-    if (!row && scope === 'dmrc') {
-      const legacyKey = `${fromStationCode.trim().toUpperCase()}_${toStationCode
-        .trim()
-        .toUpperCase()}_${strategy}`;
-      row = await db.getFirstAsync<PopularRouteRecord>(
-        'SELECT * FROM popular_routes WHERE route_key = ? LIMIT 1',
-        [legacyKey],
-      );
-    }
 
     if (!row) {
       return null;
@@ -119,12 +77,7 @@ export const popularRoutesRepository = {
     }
   },
 
-  /**
-   * Most-planned routes across every network.
-   *
-   * The planner is network-agnostic, so the routes it suggests are too — a
-   * Delhi-to-Noida commute belongs in the same list as a Delhi-only one.
-   */
+  /** Most-planned routes, for the Frequent list on Plan. */
   async getPopularRoutes(limit = 5): Promise<PopularRouteEntry[]> {
     const db = await getDb();
     // Collapse strategy variants of the same OD pair so the home list shows

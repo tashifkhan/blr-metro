@@ -1,5 +1,4 @@
-import { useEffect, useRef } from 'react';
-import { Animated, ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useStationDetailQuery } from '../../hooks';
@@ -7,7 +6,6 @@ import { Touchable } from '../Touchable';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { emphasis, onColor, radius, spacing } from '../../theme';
 import { stationName } from '../../utils/format';
-import type { StationDetail } from '../../types';
 import { LINE_BY_CODE, shortLineName, type MapStation } from './networkData';
 import { useAdaptedStyles } from '../../theme/useAdaptedStyles';
 
@@ -18,59 +16,12 @@ interface Props {
   onRouteFromHere: () => void;
 }
 
-/**
- * A slow fade between 50% and 100% for placeholder shapes. Holds at full
- * opacity when motion is off, so the placeholders still show without moving.
- */
-function usePulse(active: boolean): Animated.Value {
-  const { animationStyle, reduceMotionEnabled } = useAppTheme();
-  const value = useRef(new Animated.Value(1)).current;
-  const still = animationStyle === 'none' || reduceMotionEnabled;
-
-  useEffect(() => {
-    if (!active || still) {
-      value.setValue(1);
-      return;
-    }
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(value, { toValue: 0.5, duration: 700, useNativeDriver: true }),
-        Animated.timing(value, { toValue: 1, duration: 700, useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [active, still, value]);
-
-  return value;
-}
-
-function facilityChips(detail: StationDetail | undefined): { icon: keyof typeof Ionicons.glyphMap; text: string }[] {
-  if (!detail) return [];
-  const chips: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [];
-  const lifts = (detail.lifts ?? []).filter((l) => /lift/i.test(l.lift_type ?? ''));
-  const escalators = (detail.lifts ?? []).filter((l) => /escalator/i.test(l.lift_type ?? ''));
-  if (lifts.length) chips.push({ icon: 'swap-vertical', text: `${lifts.length} ${lifts.length === 1 ? 'lift' : 'lifts'}` });
-  if (escalators.length) chips.push({ icon: 'trending-up', text: `${escalators.length} escalators` });
-  if ((detail.gates ?? []).length) chips.push({ icon: 'enter-outline', text: `${detail.gates.length} gates` });
-  if ((detail.parkings ?? []).length) chips.push({ icon: 'car-outline', text: 'Parking' });
-  const names = (detail.station_facility ?? []).map((f) => f.name.toLowerCase());
-  if (names.some((n) => n.includes('divyang'))) chips.push({ icon: 'accessibility-outline', text: 'Step-free' });
-  if ((detail.platforms ?? []).length) {
-    chips.push({ icon: 'subway-outline', text: `${detail.platforms.length} platforms` });
-  }
-  return chips;
-}
-
-/**
- * Bottom sheet for the station picked on the map: which lines stop here, the
- * first and last train, what the station has, and the two next steps.
- */
+/** Bottom sheet for the station picked on the map: its lines and the two next steps. */
 export function StationSheet({ station, onClose, onDetails, onRouteFromHere }: Props) {
   const styles = useAdaptedStyles(baseStyles);
   const theme = useTheme();
   const { fills } = useAppTheme();
-  const { data: detail, isLoading: detailLoading } = useStationDetailQuery(station.code);
+  const { data: detail } = useStationDetailQuery(station.code);
 
   const lines = station.lines
     .map((code) => LINE_BY_CODE.get(code))
@@ -78,11 +29,8 @@ export function StationSheet({ station, onClose, onDetails, onRouteFromHere }: P
       Boolean(line) && all.findIndex((l) => l?.name === line?.name) === index,
     );
 
-  const chips = facilityChips(detail);
   const name = stationName(station.name);
   const kannada = detail?.station_name_kn;
-  const chipsLoading = chips.length === 0 && detailLoading;
-  const pulse = usePulse(chipsLoading);
 
   return (
     <View style={[styles.sheet, { backgroundColor: fills.containerLow }]}>
@@ -134,35 +82,6 @@ export function StationSheet({ station, onClose, onDetails, onRouteFromHere }: P
           </View>
         </Touchable>
       </View>
-
-      {chipsLoading ? (
-        <View style={styles.chipRowSkeleton} accessible accessibilityLabel="Loading facilities">
-          {[84, 120, 92].map((width) => (
-            <Animated.View
-              key={width}
-              style={[styles.chip, { width, backgroundColor: fills.containerHighest, opacity: pulse }]}
-            />
-          ))}
-        </View>
-      ) : null}
-
-      {chips.length > 0 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chips}
-          style={styles.chipsBleed}
-        >
-          {chips.map((chip) => (
-            <View key={chip.text} style={[styles.chip, { backgroundColor: fills.containerHighest }]}>
-              <Ionicons name={chip.icon} size={18} color={theme.colors.onSurface} />
-              <Text variant="labelLarge" style={[emphasis.medium, { color: theme.colors.onSurface }]}>
-                {chip.text}
-              </Text>
-            </View>
-          ))}
-        </ScrollView>
-      ) : null}
 
       {station.approx ? (
         <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
@@ -267,49 +186,6 @@ const baseStyles = StyleSheet.create({
     height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  tiles: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  tile: {
-    flex: 1,
-    borderRadius: 18,
-    paddingVertical: spacing.md,
-    paddingHorizontal: 14,
-    gap: 2,
-  },
-  barTime: {
-    height: 26,
-    width: '62%',
-    borderRadius: 8,
-    marginTop: 6,
-  },
-  barNote: {
-    height: 12,
-    width: '80%',
-    borderRadius: 6,
-    marginTop: 6,
-  },
-  chipRowSkeleton: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  chipsBleed: {
-    marginHorizontal: -spacing.base,
-    flexGrow: 0,
-  },
-  chips: {
-    gap: spacing.sm,
-    paddingHorizontal: spacing.base,
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    height: 36,
-    paddingHorizontal: spacing.md,
-    borderRadius: 10,
   },
   actions: {
     flexDirection: 'row',

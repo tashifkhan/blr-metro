@@ -318,7 +318,7 @@ test('denied photo permission cannot report a saved map', async () => {
     'expo-media-library': { requestPermissionsAsync: async () => ({ granted: false }) },
   };
   vm.runInNewContext(code, { exports, require: name => mocks[name] });
-  const result = await exports.saveNetworkMap({ downloadUrl: 'https://example.com/map.jpg', extension: 'jpg', network: 'dmrc', networkName: 'Delhi Metro' });
+  const result = await exports.saveNetworkMap({ downloadUrl: 'https://example.com/map.jpg', extension: 'jpg', family: 'schematic' });
   assert.equal(result, 'permission-denied');
   assert.equal(downloaded, false);
 });

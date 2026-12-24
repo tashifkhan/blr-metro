@@ -20,10 +20,9 @@ import { GestureDetector } from 'react-native-gesture-handler';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useTheme } from 'react-native-paper';
 import { useAppTheme } from '../../theme/ThemeContext';
-import type { MapStation } from './networkData';
 import { placeLabels, type Box } from './labels';
 import type { RouteOverlay } from './routeOverlay';
-import { useNetworkGeometry } from './NetworkGeometryContext';
+import { MAP_BOUNDS, MAP_LINES, MAP_STATIONS, STATION_BY_CODE, type MapStation } from './networkData';
 import { drawingBounds, OVERSCAN, viewportTransform, type Viewport } from './mapViewport';
 import { useMapGestures, useWebMapZoom } from './useMapGestures';
 import { MapBackdrop } from './MapBackdrop';
@@ -75,6 +74,20 @@ interface Props {
 
 const HIT_RADIUS = 24;
 
+const LINES = MAP_LINES.map((line) => {
+  const xs = line.points.map((p) => p.x);
+  const ys = line.points.map((p) => p.y);
+  return {
+    line,
+    path: line.points.map((p) => `${p.x},${p.y}`).join(' '),
+    x0: Math.min(...xs),
+    x1: Math.max(...xs),
+    y0: Math.min(...ys),
+    y1: Math.max(...ys),
+  };
+});
+const LINE_COLOR = new Map(MAP_LINES.map((line) => [line.code, line.color]));
+
 export const NetworkMapCanvas = memo(forwardRef<NetworkMapHandle, Props>(function NetworkMapCanvas(
   {
     selectedCode,
@@ -92,13 +105,11 @@ export const NetworkMapCanvas = memo(forwardRef<NetworkMapHandle, Props>(functio
 ) {
   const theme = useTheme();
   const { fills, isDark } = useAppTheme();
-  const geometry = useNetworkGeometry();
-  const { lines: MAP_LINES, stations: MAP_STATIONS, stationByCode: STATION_BY_CODE } = geometry;
   const [size, setSize] = useState({ width: 0, height: 0 });
   const containerRef = useRef<View>(null);
   const { width, height } = size;
   const { frame, live, layerStyle, touch, start, move, release, settle, doubleTap, focus, reset } =
-    useNetworkMapCamera(size, geometry.bounds, fit);
+    useNetworkMapCamera(size, MAP_BOUNDS, fit);
   const view = frame.view;
 
   const onSelectRef = useRef(onSelect);
@@ -116,7 +127,7 @@ export const NetworkMapCanvas = memo(forwardRef<NetworkMapHandle, Props>(functio
       bestDist = distance;
     }
     onSelectRef.current(best?.code ?? null);
-  }, [MAP_STATIONS, width, height]);
+  }, [width, height]);
   const tap = useCallback((x: number, y: number) => {
     'worklet';
     scheduleOnRN(selectAt, x, y, live.value);
@@ -137,7 +148,7 @@ export const NetworkMapCanvas = memo(forwardRef<NetworkMapHandle, Props>(functio
     },
     focusPoint: (x, y) => focus({ x, y }, { top: insetTop, bottom: insetBottom }, 8_000),
     reset,
-  }), [STATION_BY_CODE, insetTop, insetBottom, focus, reset]);
+  }), [insetTop, insetBottom, focus, reset]);
 
   const selected = selectedCode ? STATION_BY_CODE.get(selectedCode) ?? null : null;
   // Move the selected station clear of the sheet or search bar when either covers it.
@@ -196,19 +207,6 @@ export const NetworkMapCanvas = memo(forwardRef<NetworkMapHandle, Props>(functio
     [showTerrain, ready, bounds, k, chunks],
   );
 
-  const lines = useMemo(() => MAP_LINES.map((line) => {
-    const xs = line.points.map((p) => p.x);
-    const ys = line.points.map((p) => p.y);
-    return {
-      line,
-      path: line.points.map((p) => `${p.x},${p.y}`).join(' '),
-      x0: Math.min(...xs),
-      x1: Math.max(...xs),
-      y0: Math.min(...ys),
-      y1: Math.max(...ys),
-    };
-  }), [MAP_LINES]);
-  const LINE_COLOR = useMemo(() => new Map(MAP_LINES.map((l) => [l.code, l.color])), [MAP_LINES]);
   const routePoints = useMemo(
     () => route?.segments.map((segment) => segment.points.map((p) => `${p.x},${p.y}`).join(' ')) ?? [],
     [route],
@@ -254,11 +252,11 @@ export const NetworkMapCanvas = memo(forwardRef<NetworkMapHandle, Props>(functio
       muted,
       obstacles: labelObstacles,
     });
-  }, [labelObstacles, ready, width, height, cx, cy, k, span, MAP_STATIONS, MAP_LINES, route, routeCodes, selectedCode, activeLines]);
+  }, [labelObstacles, ready, width, height, cx, cy, k, span, route, routeCodes, selectedCode, activeLines]);
 
   const orderedLines = useMemo(
-    () => [...lines].sort((a, b) => Number(activeLines.has(a.line.code)) - Number(activeLines.has(b.line.code))),
-    [lines, activeLines],
+    () => [...LINES].sort((a, b) => Number(activeLines.has(a.line.code)) - Number(activeLines.has(b.line.code))),
+    [activeLines],
   );
   const markerPadding = px(10);
   const left = bounds.x0 - markerPadding;
@@ -279,7 +277,7 @@ export const NetworkMapCanvas = memo(forwardRef<NetworkMapHandle, Props>(functio
           <MapBackdrop
             live={live}
             size={size}
-            bounds={geometry.bounds}
+            bounds={MAP_BOUNDS}
             lines={MAP_LINES}
             stations={MAP_STATIONS}
             stationFill={fills.containerLowest}
@@ -415,18 +413,7 @@ export const NetworkMapCanvas = memo(forwardRef<NetworkMapHandle, Props>(functio
               {route
                 ? route.segments.map((segment, i) => {
                     const pts = routePoints[i];
-                    return segment.dashed ? (
-                      <Polyline
-                        key={`rs${i}`}
-                        points={pts}
-                        fill="none"
-                        stroke={ink}
-                        strokeOpacity={0.75}
-                        strokeWidth={px(3)}
-                        strokeDasharray={`${px(2)} ${px(6)}`}
-                        strokeLinecap="round"
-                      />
-                    ) : (
+                    return (
                       <G key={`rs${i}`}>
                         <Polyline
                           points={pts}

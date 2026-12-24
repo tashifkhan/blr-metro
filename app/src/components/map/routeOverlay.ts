@@ -5,26 +5,25 @@
  * highlight sits exactly on the network rather than cutting corners between
  * the stops the planner listed. When a leg's line can't be found (a renamed
  * station, a line the snapshot doesn't have), it falls back to the planner's
- * own stop list matched by name. The walk between operators is a dotted hop.
+ * own stop list matched by name.
  *
  * Kept free of React so it can be tested on its own.
  */
 
 import type { PlannedLeg } from '../../types';
-import type { NetworkGeometry, Point } from './geometry';
-import type { MapLine, MapStation } from './networkData';
+import type { MapBounds, Point } from './geometry';
+import { MAP_LINES, MAP_STATIONS, STATION_BY_CODE, type MapLine, type MapStation } from './networkData';
 
 export interface RouteSegment {
   points: Point[];
   color: string;
-  dashed?: boolean;
 }
 
 export interface RouteOverlay {
   segments: RouteSegment[];
   start: Point | null;
   end: Point | null;
-  /** Where the traveller changes train or network. */
+  /** Where the traveller changes train. */
   changes: Point[];
   /** Every station the route passes, for markers and labels. */
   stationCodes: Set<string>;
@@ -32,7 +31,7 @@ export interface RouteOverlay {
   keyCodes: string[];
   /** Line colour of the leg a station is on, for its marker. */
   colorFor: (code: string) => string | null;
-  bounds: { minX: number; maxX: number; minY: number; maxY: number } | null;
+  bounds: MapBounds | null;
 }
 
 const normalize = (name: string) =>
@@ -41,19 +40,14 @@ const normalize = (name: string) =>
     .replace(/\(.*?\)/g, '')
     .replace(/[^a-z0-9]/g, '');
 
-function findStation(geo: NetworkGeometry, code: string | null, name: string): MapStation | null {
+function findStation(code: string | null, name: string): MapStation | null {
   if (code) {
-    const hit = geo.stationByCode.get(code.trim().toUpperCase());
+    const hit = STATION_BY_CODE.get(code.trim().toUpperCase());
     if (hit) return hit;
   }
   const wanted = normalize(name);
   if (!wanted) return null;
-  return (
-    geo.stations.find((s) => normalize(s.name) === wanted) ??
-    // "Sector - 52 Noida" vs "Noida Sector 52": compare the letters and digits as a bag.
-    geo.stations.find((s) => [...normalize(s.name)].sort().join('') === [...wanted].sort().join('')) ??
-    null
-  );
+  return MAP_STATIONS.find((s) => normalize(s.name) === wanted) ?? null;
 }
 
 /** Stations from `a` to `b` along a line that contains both, in travel order. */
@@ -67,7 +61,6 @@ function alongLine(line: MapLine, a: string, b: string): string[] | null {
 
 export function buildRouteOverlay(
   legs: PlannedLeg[],
-  geo: NetworkGeometry,
   colorFor: (leg: PlannedLeg) => string,
 ): RouteOverlay | null {
   const segments: RouteSegment[] = [];
@@ -78,27 +71,15 @@ export function buildRouteOverlay(
   let start: MapStation | null = null;
   let end: MapStation | null = null;
 
-  const rides = legs.filter((leg) => leg.kind !== 'transfer');
-
   legs.forEach((leg) => {
-    const from = findStation(geo, leg.from_station_code, leg.from_station);
-    const to = findStation(geo, leg.to_station_code, leg.to_station);
-
-    if (leg.kind === 'transfer') {
-      if (from && to) {
-        segments.push({ points: [from, to], color: '', dashed: true });
-        changes.push(from, to);
-        keyCodes.push(from.code, to.code);
-        stationCodes.add(from.code).add(to.code);
-      }
-      return;
-    }
+    const from = findStation(leg.from_station_code, leg.from_station);
+    const to = findStation(leg.to_station_code, leg.to_station);
 
     const color = colorFor(leg);
     let codes: string[] | null = null;
     if (from && to) {
       // Prefer a line drawn in the leg's colour; any line with both ends will do.
-      const candidates = geo.lines.filter(
+      const candidates = MAP_LINES.filter(
         (line) => line.stations.includes(from.code) && line.stations.includes(to.code),
       );
       const line =
@@ -108,13 +89,13 @@ export function buildRouteOverlay(
     if (!codes) {
       codes = (leg.stops.length > 0 ? leg.stops.map((s) => s.name) : [leg.from_station, leg.to_station])
         .map((name, i, all) =>
-          findStation(geo, i === 0 ? leg.from_station_code : i === all.length - 1 ? leg.to_station_code : null, name)?.code ?? null,
+          findStation(i === 0 ? leg.from_station_code : i === all.length - 1 ? leg.to_station_code : null, name)?.code ?? null,
         )
         .filter((code): code is string => code !== null);
     }
 
     const points = codes
-      .map((code) => geo.stationByCode.get(code))
+      .map((code) => STATION_BY_CODE.get(code))
       .filter((s): s is MapStation => Boolean(s));
     if (points.length === 0) return;
     if (points.length >= 2) segments.push({ points: points.map(({ x, y }) => ({ x, y })), color });
@@ -125,8 +106,8 @@ export function buildRouteOverlay(
 
     if (!start) start = points[0];
     end = points[points.length - 1];
-    if (leg !== rides[rides.length - 1]) {
-      // Change of train at the end of every ride but the last.
+    if (leg !== legs[legs.length - 1]) {
+      // Change of train at the end of every leg but the last.
       changes.push(points[points.length - 1]);
       keyCodes.push(points[points.length - 1].code);
     }
@@ -140,7 +121,7 @@ export function buildRouteOverlay(
 
   let bounds: RouteOverlay['bounds'] = null;
   for (const code of stationCodes) {
-    const p = geo.stationByCode.get(code);
+    const p = STATION_BY_CODE.get(code);
     if (!p) continue;
     bounds = bounds
       ? {

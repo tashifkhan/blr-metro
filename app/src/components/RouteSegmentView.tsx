@@ -5,8 +5,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Touchable } from './Touchable';
 import type { PlannedLeg, PlannedStop } from '../types';
 import { useAppTheme } from '../theme/ThemeContext';
-import { spacing, radius, shape, emphasis, onColor } from '../theme';
-import { durationLabel, stationName } from '../utils/format';
+import { spacing, shape, emphasis, onColor } from '../theme';
+import { stationName } from '../utils/format';
 import { useAdaptedStyles } from '../theme/useAdaptedStyles';
 
 interface Props {
@@ -17,8 +17,7 @@ interface Props {
   onStationPress?: (stationCode: string, stationName: string) => void;
 }
 
-/** Shared with `TransferSegmentView` so the walk leg lines up with the rails. */
-export const TIMELINE = {
+const TIMELINE = {
   railWidth: 22,
   gap: 10,
 } as const;
@@ -45,7 +44,7 @@ export function RouteSegmentView({
 }: Props) {
   const styles = useAdaptedStyles(baseStyles);
   const theme = useTheme();
-  const { semantic, fills } = useAppTheme();
+  const { fills } = useAppTheme();
   const [expanded, setExpanded] = useState(false);
   const pillText = onColor(lineColor);
 
@@ -53,21 +52,15 @@ export function RouteSegmentView({
     leg.stops.length > 0
       ? leg.stops
       : [
-          { name: leg.from_station, status: null },
-          { name: leg.to_station, status: null },
+          { name: leg.from_station },
+          { name: leg.to_station },
         ];
   const first = stops[0];
   const last = stops[stops.length - 1];
   const middle = stops.slice(1, -1);
   const rideStops = middle.length + 1;
 
-  const metaBits: string[] = [];
-  if (leg.platform_name) metaBits.push(leg.platform_name.replace(/^Platform No\.\s*/i, 'Platform '));
-  if (leg.towards_station) metaBits.push(`to ${stationName(leg.towards_station)}`);
-
-  const foldBits: string[] = [`${rideStops} ${rideStops === 1 ? 'stop' : 'stops'}`];
-  const legDuration = durationLabel(leg.duration);
-  if (legDuration) foldBits.push(legDuration);
+  const stopCount = `${rideStops} ${rideStops === 1 ? 'stop' : 'stops'}`;
 
   const codeFor = (point: PlannedStop, index: number): string | undefined =>
     stationCodeMap?.get(point.name.trim().toLowerCase()) ??
@@ -155,11 +148,6 @@ export function RouteSegmentView({
               {leg.line_name.replace(/\s+line$/i, '')}
             </Text>
           </View>
-          {metaBits.length > 0 ? (
-            <Text variant="bodySmall" style={[styles.meta, { color: theme.colors.onSurfaceVariant }]}>
-              {metaBits.join(', ')}
-            </Text>
-          ) : null}
         </View>,
       )}
 
@@ -183,13 +171,13 @@ export function RouteSegmentView({
                   color={theme.colors.primary}
                 />
                 <Text variant="labelLarge" style={[emphasis.strong, { color: theme.colors.primary }]}>
-                  {foldBits.join(', ')}
+                  {stopCount}
                 </Text>
               </View>
             </Touchable>
           ) : (
             <Text variant="labelMedium" style={[styles.foldPlain, { color: theme.colors.onSurfaceVariant }]}>
-              {foldBits.join(', ')}
+              {stopCount}
             </Text>
           )}
         </View>
@@ -207,16 +195,6 @@ export function RouteSegmentView({
           </Text>
         ) : null,
       )}
-
-      {/* Interchange callout after this leg (except the final leg). */}
-      {!isLast && (leg.interchange_minutes ?? 0) > 0 ? (
-        <View style={[styles.interchange, { backgroundColor: semantic.interchangeContainer }]}>
-          <Ionicons name="git-compare" size={15} color={semantic.onInterchangeContainer} />
-          <Text variant="labelMedium" style={[emphasis.strong, { color: semantic.onInterchangeContainer }]}>
-            Change here, {leg.interchange_minutes} min
-          </Text>
-        </View>
-      ) : null}
     </View>
   );
 }
@@ -306,16 +284,5 @@ const baseStyles = StyleSheet.create({
   },
   foldPlain: {
     paddingVertical: 6,
-  },
-  interchange: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginLeft: TIMELINE.railWidth + TIMELINE.gap * 2,
-    marginBottom: spacing.base,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.iconSmall,
-    alignSelf: 'flex-start',
   },
 });

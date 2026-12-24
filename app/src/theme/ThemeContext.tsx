@@ -77,28 +77,8 @@ function createPaperTheme(
   };
 }
 
-export const paperLightTheme: MD3Theme = createPaperTheme(false, lightScheme);
-export const paperDarkTheme: MD3Theme = createPaperTheme(true, darkScheme);
-
-/**
- * Semantic status roles. Deliberately fixed rather than palette-derived:
- * "disrupted" and "working lift" must stay legible as warning/success whatever
- * palette is chosen, so only accent roles follow the palette.
- */
-export interface SemanticColors {
-  success: string;
-  onSuccess: string;
-  successContainer: string;
-  onSuccessContainer: string;
-  warning: string;
-  onWarning: string;
-  warningContainer: string;
-  onWarningContainer: string;
-  interchange: string;
-  onInterchange: string;
-  interchangeContainer: string;
-  onInterchangeContainer: string;
-}
+const paperLightTheme: MD3Theme = createPaperTheme(false, lightScheme);
+const paperDarkTheme: MD3Theme = createPaperTheme(true, darkScheme);
 
 /**
  * Named surface fills for recurring UI roles.
@@ -117,14 +97,6 @@ export interface SurfaceFills {
   inset: string;
   /** Tinted tile carrying the primary hue, for leading icons. */
   accentSubtle: string;
-  /** Large hero card at the top of a screen. */
-  hero: string;
-  /** Translucent overlay chip layered on top of `hero`. */
-  onHero: string;
-  /** Primary text color legible against `hero`. */
-  onHeroText: string;
-  /** Selected segment inside a toggle group. */
-  selected: string;
   /** Control floating above scrolling content (map zoom buttons). */
   floating: string;
   /**
@@ -160,10 +132,6 @@ function createFills(theme: MD3Theme, isDark: boolean): SurfaceFills {
     // vanish against the card it sits on — `surfaceVariant` keeps the step.
     inset: isDark ? colors.elevation.level5 : colors.surfaceVariant,
     accentSubtle: isDark ? colors.elevation.level4 : colors.primaryContainer,
-    hero: isDark ? colors.elevation.level3 : colors.primaryContainer,
-    onHero: isDark ? colors.elevation.level5 : 'rgba(255, 255, 255, 0.72)',
-    onHeroText: isDark ? colors.onSurface : colors.onPrimaryContainer,
-    selected: isDark ? colors.primaryContainer : colors.surface,
     floating: isDark ? colors.elevation.level4 : colors.surface,
     hairline: isDark ? rgba(colors.outlineVariant, 0.55) : 'transparent',
     // M3 puts the lowest step just below the page in dark mode and at pure
@@ -189,10 +157,6 @@ function createFlatFills(theme: MD3Theme, isDark: boolean, plain: boolean): Surf
     subtleStrong: colors.surfaceVariant,
     inset: colors.surfaceVariant,
     accentSubtle: plain ? colors.surfaceVariant : colors.primaryContainer,
-    hero: base,
-    onHero: colors.surfaceVariant,
-    onHeroText: colors.onSurface,
-    selected: plain ? colors.surfaceVariant : colors.primaryContainer,
     floating: n.elevated,
     hairline: n.border,
     containerLowest: plain ? n.background : n.elevated,
@@ -207,7 +171,6 @@ interface AppTheme {
   paperTheme: MD3Theme;
   navTheme: NavigationTheme;
   isDark: boolean;
-  semantic: SemanticColors;
   fills: SurfaceFills;
   /** Corners, edges and figure type for the chosen style. */
   look: Look;
@@ -225,7 +188,6 @@ const ThemeContext = createContext<AppTheme>({
   paperTheme: paperLightTheme,
   navTheme: NavigationDefaultTheme,
   isDark: false,
-  semantic: lightScheme,
   fills: createFills(paperLightTheme, false),
   look: LOOKS.studio,
   settings: DEFAULT_SETTINGS,
@@ -357,7 +319,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       paperTheme: activeTheme,
       navTheme: createNavigationTheme(isDark ? navDark : navLight, activeTheme, isDark),
       isDark,
-      semantic: isDark ? darkScheme : lightScheme,
       fills:
         settings.uiStyle === 'material'
           ? createFills(activeTheme, isDark)
@@ -386,9 +347,3 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 export function useAppTheme() {
   return useContext(ThemeContext);
 }
-
-export const themeRuntimeConfig = {
-  isAndroid12Plus: IS_ANDROID_12_PLUS,
-  shouldUseDynamicTheme: DYNAMIC_THEME_AVAILABLE,
-  fallbackSourceColor: FALLBACK_SOURCE_COLOR,
-} as const;

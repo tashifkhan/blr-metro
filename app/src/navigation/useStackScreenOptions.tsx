@@ -90,14 +90,6 @@ export function useStackScreenOptions(): OptionsFactory {
 }
 
 const styles = StyleSheet.create({
-  mirror: {
-    opacity: 0,
-  },
-  title: {
-    flex: 1,
-    textAlign: 'center',
-    paddingHorizontal: 4,
-  },
   desktopHeader: {
     flexDirection: 'row',
     alignItems: 'center',

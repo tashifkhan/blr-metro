@@ -30,8 +30,6 @@ export interface Look {
   paperRoundness: number;
   /** Times, fares, counts and codes. */
   figures: TextStyle;
-  /** Plain sets labels and metadata in the monospace face too. */
-  meta: TextStyle;
 }
 
 const MONO = Platform.select({
@@ -50,7 +48,6 @@ export const LOOKS: Record<UiStyle, Look> = {
     edge: 'shadow',
     paperRoundness: 4,
     figures: tabularFigures,
-    meta: {},
   },
   studio: {
     style: 'studio',
@@ -59,7 +56,6 @@ export const LOOKS: Record<UiStyle, Look> = {
     edge: 'hairline',
     paperRoundness: 2.4,
     figures: monoFigures,
-    meta: {},
   },
   plain: {
     style: 'plain',
@@ -67,7 +63,6 @@ export const LOOKS: Record<UiStyle, Look> = {
     edge: 'hairline',
     paperRoundness: 0.5,
     figures: monoFigures,
-    meta: { fontFamily: MONO },
   },
 };
 

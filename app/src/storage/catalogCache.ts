@@ -2,14 +2,12 @@ import type { Query } from '@tanstack/react-query';
 
 import { offlineStore } from './offlineStore';
 import type {
+  MapAssetByFormatResponse,
   MetroLine,
-  MetroNetwork,
   PassengerNotification,
-  PassengerNotificationDetail,
   StationByLineItem,
   StationDetail,
 } from '../types';
-import type { MapAssetByFormatResponse } from '../types/maps';
 
 /**
  * The catalogs a rider can keep using once the train enters a tunnel.
@@ -67,82 +65,63 @@ async function readThrough<T>(
   }
 }
 
-function linesKey(network: MetroNetwork): string {
-  return `lines:${network}`;
+/**
+ * Every key carries `dmrc`, the network id from the Delhi app this one was
+ * forked from. It stays so copies stored by earlier versions still load.
+ */
+const NETWORK = 'dmrc';
+const LINES = `lines:${NETWORK}`;
+const NOTIFICATIONS = `notifications:${NETWORK}`;
+
+function stationsByLineKey(lineCode: string): string {
+  return `line-stations:${NETWORK}:${lineCode.trim().toUpperCase()}`;
 }
 
-function notificationsKey(network: MetroNetwork): string {
-  return `notifications:${network}`;
+function stationDetailKey(stationCode: string): string {
+  return `station:${NETWORK}:${stationCode.trim().toUpperCase()}`;
 }
 
-function notificationDetailKey(slug: string): string {
-  return `notification:${slug}`;
-}
-
-function stationsByLineKey(network: MetroNetwork, lineCode: string): string {
-  return `line-stations:${network}:${lineCode.trim().toUpperCase()}`;
-}
-
-function stationDetailKey(network: MetroNetwork, stationCode: string): string {
-  return `station:${network}:${stationCode.trim().toUpperCase()}`;
-}
-
-function mapKey(network: MetroNetwork, family: string): string {
-  return `map:${family}:${network}`;
+function mapKey(family: string): string {
+  return `map:${family}:${NETWORK}`;
 }
 
 export const catalogCache = {
   /** The copy already on disk, used to paint a screen before the network answers. */
-  readLines: (network: MetroNetwork) => offlineStore.get<MetroLine[]>(linesKey(network)),
+  readLines: () => offlineStore.get<MetroLine[]>(LINES),
 
-  readNotifications: (network: MetroNetwork) =>
-    offlineStore.get<PassengerNotification[]>(notificationsKey(network)),
+  readNotifications: () => offlineStore.get<PassengerNotification[]>(NOTIFICATIONS),
 
-  readNotificationDetail: (slug: string) =>
-    offlineStore.get<PassengerNotificationDetail>(notificationDetailKey(slug)),
+  readStationsByLine: (lineCode: string) =>
+    offlineStore.get<StationByLineItem[]>(stationsByLineKey(lineCode)),
 
-  readStationsByLine: (network: MetroNetwork, lineCode: string) =>
-    offlineStore.get<StationByLineItem[]>(stationsByLineKey(network, lineCode)),
+  readStationDetail: (stationCode: string) =>
+    offlineStore.get<StationDetail>(stationDetailKey(stationCode)),
 
-  readStationDetail: (network: MetroNetwork, stationCode: string) =>
-    offlineStore.get<StationDetail>(stationDetailKey(network, stationCode)),
+  readMap: (family: string) => offlineStore.get<MapAssetByFormatResponse>(mapKey(family)),
 
-  readMap: (network: MetroNetwork, family: string) =>
-    offlineStore.get<MapAssetByFormatResponse>(mapKey(network, family)),
-
-  lines: (network: MetroNetwork, load: () => Promise<MetroLine[]>, shown?: Cached<MetroLine[]>) =>
-    readThrough(linesKey(network), load, shown),
+  lines: (load: () => Promise<MetroLine[]>, shown?: Cached<MetroLine[]>) =>
+    readThrough(LINES, load, shown),
 
   notifications: (
-    network: MetroNetwork,
     load: () => Promise<PassengerNotification[]>,
     shown?: Cached<PassengerNotification[]>,
-  ) => readThrough(notificationsKey(network), load, shown),
-
-  notificationDetail: (
-    slug: string,
-    load: () => Promise<PassengerNotificationDetail>,
-    shown?: Cached<PassengerNotificationDetail>,
-  ) => readThrough(notificationDetailKey(slug), load, shown),
+  ) => readThrough(NOTIFICATIONS, load, shown),
 
   stationsByLine: (
-    network: MetroNetwork,
     lineCode: string,
     load: () => Promise<StationByLineItem[]>,
     shown?: Cached<StationByLineItem[]>,
-  ) => readThrough(stationsByLineKey(network, lineCode), load, shown),
+  ) => readThrough(stationsByLineKey(lineCode), load, shown),
 
   stationDetail: (
-    network: MetroNetwork,
     stationCode: string,
     load: () => Promise<StationDetail>,
     shown?: Cached<StationDetail>,
-  ) => readThrough(stationDetailKey(network, stationCode), load, shown),
+  ) => readThrough(stationDetailKey(stationCode), load, shown),
 
   map: (
-    network: MetroNetwork,
     family: string,
     load: () => Promise<MapAssetByFormatResponse>,
     shown?: Cached<MapAssetByFormatResponse>,
-  ) => readThrough(mapKey(network, family), load, shown),
+  ) => readThrough(mapKey(family), load, shown),
 };

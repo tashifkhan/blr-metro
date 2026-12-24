@@ -1,5 +1,4 @@
 import { useHaptics } from '../hooks/useHaptics';
-import { useMemo } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -11,11 +10,12 @@ import { LoadingState } from '../components/LoadingState';
 import { OfflineNote } from '../components/OfflineNote';
 import { ErrorState } from '../components/ErrorState';
 import { Touchable } from '../components/Touchable';
-import { LineGlyph, lineGlyph, lineSubtitle, lineTitle, terminalName } from '../components/LineGlyph';
+import { LineGlyph, lineGlyph } from '../components/LineGlyph';
 import { useAppTheme } from '../theme/ThemeContext';
 import type { MetroLine } from '../types';
 import type { NetworkStackParamList } from '../navigation/types';
 import { spacing, shape, emphasis } from '../theme';
+import { stationName } from '../utils/format';
 
 type Nav = NativeStackNavigationProp<NetworkStackParamList, 'Network'>;
 
@@ -25,10 +25,8 @@ function LineRow({ line, first, last }: { line: MetroLine; first: boolean; last:
   const { fills, look } = useAppTheme();
   const material = look.style === 'material';
 
-  const title = lineTitle(line);
-  const subtitle = lineSubtitle(line);
-  const from = terminalName(line.start_station);
-  const to = terminalName(line.end_station);
+  const from = stationName(line.start_station);
+  const to = stationName(line.end_station);
 
   return (
     <Touchable
@@ -40,7 +38,7 @@ function LineRow({ line, first, last }: { line: MetroLine; first: boolean; last:
           lineColor: line.primary_color_code,
         })
       }
-      accessibilityLabel={`${title}, ${from} to ${to}`}
+      accessibilityLabel={`${line.name}, ${from} to ${to}`}
       style={material
         ? [
             styles.row,
@@ -53,20 +51,13 @@ function LineRow({ line, first, last }: { line: MetroLine; first: boolean; last:
       <View style={styles.rowInner}>
         <LineGlyph color={line.primary_color_code} glyph={lineGlyph(line)} />
         <View style={styles.rowText}>
-          <View style={styles.titleLine}>
-            <Text
-              variant="titleMedium"
-              numberOfLines={1}
-              style={[emphasis.strong, styles.title, { color: theme.colors.onSurface }]}
-            >
-              {title}
-            </Text>
-            {subtitle ? (
-              <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
-                {subtitle}
-              </Text>
-            ) : null}
-          </View>
+          <Text
+            variant="titleMedium"
+            numberOfLines={1}
+            style={[emphasis.strong, { color: theme.colors.onSurface }]}
+          >
+            {line.name}
+          </Text>
           {line.name_kn ? (
             <Text
               variant="bodySmall"
@@ -106,10 +97,7 @@ export function MetroLinesScreen() {
     overflow: 'hidden' as const,
   };
 
-  const lines = useMemo(
-    () => (data ?? []).filter((line) => line.show_in_frontend !== false),
-    [data],
-  );
+  const lines = data ?? [];
 
   if (isLoading) return <LoadingState message="Loading metro lines..." />;
   if (isError && !data) {
@@ -209,27 +197,5 @@ const styles = StyleSheet.create({
   rowText: {
     flex: 1,
     gap: 3,
-  },
-  titleLine: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: spacing.sm,
-  },
-  title: {
-    flexShrink: 1,
-  },
-  status: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 6,
-    marginTop: 3,
-    height: 24,
-    borderRadius: 8,
-  },
-  statusDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
   },
 });

@@ -30,16 +30,6 @@ interface Props {
 }
 
 /**
- * Riders' name for a line. A few lines carry an internal code in `line_color`
- * (RMGL for Rapid Metro), so those use the operator's name instead.
- */
-function lineLabel(line: StationLineBadge): string {
-  const color = line.line_color?.trim() ?? '';
-  if (!color || /^[A-Z]{2,5}$/.test(color)) return shortLineName(line.line_name || color);
-  return shortLineName(color);
-}
-
-/**
  * One station in a segmented list: tiles with 3pt gaps where only the outer
  * corners of the group are fully rounded, so a result list reads as a block.
  *
@@ -124,7 +114,7 @@ export const StationCard = memo(function StationCard({
                 numberOfLines={1}
                 style={[styles.lineNames, { color: theme.colors.onSurfaceVariant }]}
               >
-                {lines.length > 0 ? lines.map(lineLabel).join(' · ') : ''}
+                {lines.length > 0 ? lines.map((line) => shortLineName(line.line_name)).join(' · ') : ''}
                 {isInterchange ? '  ·  Interchange' : ''}
               </Text>
             </View>

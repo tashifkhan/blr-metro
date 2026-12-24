@@ -53,11 +53,11 @@ function same(actual, expected) {
 test('a failed catalog read returns the stored copy and says so', async () => {
   const { cache } = loadCache();
 
-  const live = await cache.lines('dmrc', async () => [{ line_code: 'RED' }]);
+  const live = await cache.lines(async () => [{ line_code: 'RED' }]);
   assert.equal(live.fromCache, false);
   assert.equal(live.data[0].line_code, 'RED');
 
-  const stored = await cache.lines('dmrc', async () => {
+  const stored = await cache.lines(async () => {
     throw new Error('offline');
   });
   assert.equal(stored.fromCache, true);
@@ -67,13 +67,13 @@ test('a failed catalog read returns the stored copy and says so', async () => {
 
 test('a live response replaces the stored copy', async () => {
   const { cache } = loadCache();
-  await cache.notifications('nmrc', async () => [{ id: 1 }]);
+  await cache.notifications(async () => [{ id: 1 }]);
 
-  const fresh = await cache.notifications('nmrc', async () => [{ id: 2 }]);
+  const fresh = await cache.notifications(async () => [{ id: 2 }]);
   assert.equal(fresh.fromCache, false);
   assert.equal(fresh.data[0].id, 2);
 
-  const stored = await cache.notifications('nmrc', async () => {
+  const stored = await cache.notifications(async () => {
     throw new Error('offline');
   });
   same(stored.data, [{ id: 2 }]);
@@ -83,36 +83,18 @@ test('a catalog that was never fetched still fails when the network does', async
   const { cache } = loadCache();
 
   await assert.rejects(
-    cache.stationDetail('dmrc', 'KB', async () => {
+    cache.stationDetail('KB', async () => {
       throw new Error('offline');
     }),
     { message: 'offline' },
   );
-});
-
-test('each network keeps its own copy', async () => {
-  const { cache } = loadCache();
-  await cache.lines('dmrc', async () => ['delhi']);
-
-  await assert.rejects(
-    cache.lines('nmrc', async () => {
-      throw new Error('offline');
-    }),
-    { message: 'offline' },
-  );
-
-  const delhi = await cache.lines('dmrc', async () => {
-    throw new Error('offline');
-  });
-  same(delhi.data, ['delhi']);
 });
 
 test('a failed refresh keeps the live copy instead of marking it offline', async () => {
   const { cache } = loadCache();
-  const live = await cache.lines('dmrc', async () => ['delhi']);
+  const live = await cache.lines(async () => ['delhi']);
 
   const again = await cache.lines(
-    'dmrc',
     async () => {
       throw new Error('offline');
     },
@@ -122,23 +104,58 @@ test('a failed refresh keeps the live copy instead of marking it offline', async
   same(again.data, ['delhi']);
 });
 
-test('the stored station catalog drops the facility lists', () => {
-  const exports = {};
-  vm.runInNewContext(transpile('src/storage/stationCatalog.ts'), { exports });
-  const stored = exports.toStoredStation({
-    id: 1,
-    station_name: 'Kashmere Gate',
-    station_code: 'KG',
-    station_facility: [{ name: 'ATM', class_name: 'atm', image: { title: '', file: '' } }],
-    metro_lines: [{ line_code: 'RED' }],
-    network: 'dmrc',
-  });
-  assert.equal('station_facility' in stored, false);
-  assert.equal(stored.station_code, 'KG');
+test('copies stored by earlier versions still load', async () => {
+  // The dmrc ids come from the Delhi fork. Changing one would strand what
+  // people already have on their phones.
+  const { cache, window } = loadCache();
+  const document = JSON.stringify({ payload: ['stored'], savedAt: 5 });
+  for (const key of [
+    'lines:dmrc',
+    'notifications:dmrc',
+    'line-stations:dmrc:PL',
+    'station:dmrc:KGWA',
+    'map:schematic:dmrc',
+  ]) {
+    window.localStorage.setItem(`dmrc:offline:${key}`, document);
+  }
 
-  const restored = exports.asSearchResult(stored);
-  assert.equal(JSON.stringify(restored.station_facility), '[]');
-  assert.equal(restored.metro_lines[0].line_code, 'RED');
+  for (const read of [
+    cache.readLines(),
+    cache.readNotifications(),
+    cache.readStationsByLine('pl'),
+    cache.readStationDetail(' kgwa '),
+    cache.readMap('schematic'),
+  ]) {
+    same((await read).payload, ['stored']);
+  }
+});
+
+test('a plan saved by an earlier version opens offline', () => {
+  const exports = {};
+  vm.runInNewContext(transpile('src/storage/storedJourney.ts'), { exports });
+  assert.equal(
+    exports.journeyKey('kgwa', ' WHTM', 'least-distance'),
+    'dmrc:KGWA_WHTM_least-distance',
+  );
+
+  // What 1.2.2 wrote, trimmed. BMRCL publishes no times, so `total_time` is
+  // null; requiring it kept every saved plan from loading.
+  const plan = {
+    source: 'dmrc',
+    networks: ['dmrc'],
+    strategy: 'least-distance',
+    origin: { name: 'Majestic', code: 'KGWA', slug: null },
+    destination: { name: 'Whitefield', code: 'WHTM', slug: null },
+    station_count: 22,
+    total_time: null,
+    fare: { normal: 60, bmrc: { zone: 'Z9', token: 60, smart_card_peak: 57, smart_card_off_peak: 54, group_ticket: 51 } },
+    legs: [],
+    interchanges: [],
+    bookings: [],
+  };
+  assert.equal(exports.isPlannedJourney(plan), true);
+  assert.equal(exports.isPlannedJourney({ ...plan, fare: { normal: 60 } }), false);
+  assert.equal(exports.isPlannedJourney(null), false);
 });
 
 test('a failed write does not turn a good response into an error', async () => {
@@ -149,7 +166,7 @@ test('a failed write does not turn a good response into an error', async () => {
   };
 
   try {
-    const result = await cache.lines('dmrc', async () => ['delhi']);
+    const result = await cache.lines(async () => ['delhi']);
     same(result.data, ['delhi']);
     assert.equal(result.fromCache, false);
   } finally {

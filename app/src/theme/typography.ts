@@ -9,7 +9,7 @@
 
 import type { TextStyle } from 'react-native';
 
-export const weights = {
+const weights = {
   regular: '400',
   medium: '500',
   semibold: '600',
@@ -47,5 +47,3 @@ export const overline: TextStyle = {
   letterSpacing: 1.1,
   fontWeight: weights.semibold,
 };
-
-export const typography = { weights, emphasis, tabular, overline } as const;

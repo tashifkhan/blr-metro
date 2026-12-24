@@ -21,7 +21,6 @@ import { OfflineNote } from '../../components/OfflineNote';
 import { Touchable } from '../../components/Touchable';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { spacing, radius, emphasis } from '../../theme';
-import { useMetroNetwork } from '../../network';
 import { mapService } from '../../services/mapService';
 import type { MapFamily } from '../../types';
 import {
@@ -108,7 +107,6 @@ export function OfficialMapView() {
   const haptics = useHaptics();
   const theme = useTheme();
   const { fills } = useAppTheme();
-  const { network, networkName } = useMetroNetwork();
   const insets = useSafeAreaInsets();
   const [family, setFamily] = useState<MapFamily>('schematic');
   const { data, isLoading, isError, isOfflineCopy, refetch } =
@@ -195,7 +193,7 @@ export function OfficialMapView() {
   const handleDownloadMap = async () => {
     if (downloadInFlight.current) return;
     const asset = data?.image;
-    if (!asset?.url) {
+    if (!asset) {
       haptics.warning();
       notifyMapUnavailable();
       return;
@@ -212,11 +210,9 @@ export function OfficialMapView() {
           : 'jpg';
 
       const result = await saveNetworkMap({
-        downloadUrl: mapService.getProxyFileUrl(family, 'image', network),
+        downloadUrl: mapService.getProxyFileUrl(family),
         extension,
         family,
-        network,
-        networkName,
       });
       if (feedbackAllowed.current) {
         if (result === 'saved') haptics.success();
@@ -239,7 +235,7 @@ export function OfficialMapView() {
   // BMRC publishes both maps; the API proxies their bytes so the app never
   // asks the operator's CDN directly.
   const remoteImageUrl = data?.image
-    ? mapService.getProxyFileUrl(family, 'image', network)
+    ? mapService.getProxyFileUrl(family)
     : null;
 
   return (
@@ -332,7 +328,7 @@ export function OfficialMapView() {
         loading={downloading}
         disabled={downloading}
         onPress={handleDownloadMap}
-        accessibilityLabel={`Save the ${networkName} network map to the device`}
+        accessibilityLabel="Save the Namma Metro network map to the device"
         style={[styles.fab, { bottom: insets.bottom + spacing['2xl'] }]}
       />
     </View>
