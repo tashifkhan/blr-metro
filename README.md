@@ -49,7 +49,9 @@ bunx vercel link --project blr-metro
 bunx vercel --prod
 ```
 
-`vercel.json` builds the Expo site in `app/` and the Python function in `api/`. API paths and Swagger documentation reach FastAPI before the site fallback. Other page URLs load the app, including direct links to a station or journey. The browser calls `/api/v1` on the same domain, so no API URL environment variable is needed on Vercel.
+`vercel.json` builds the Expo site in `app/` and the Python function in `api/`. API paths and Swagger documentation reach FastAPI before the site fallback. Other known page URLs load the app, including direct links to a station or journey. Unknown ones answer 404. The browser calls `/api/v1` on the same domain, so no API URL environment variable is needed on Vercel.
+
+After the export, `app/scripts/build-pages.mjs` writes an HTML page for each station, line and main screen, plus `sitemap.xml`. Each has its own title and the station facts as text, for search engines and for riders on slow connections. The app replaces the text once it loads. A new route in `app/src/navigation/linking.ts` also needs an entry in `vercel.json`, or it answers 404.
 
 Cloudflare DNS points `blr-metro.tashif.codes` to the Vercel project through a DNS-only CNAME. Vercel serves HTTPS for the app and API. The `blr-metro.vercel.app` address also works.
 
