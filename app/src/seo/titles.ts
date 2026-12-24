@@ -31,6 +31,18 @@ export function lineHead(code: string, name: string): Head {
 type Params = Record<string, unknown> | undefined;
 type Named = { code: string; name: string };
 
+/**
+ * The screen each tab opens on. The first time a tab is opened, navigation
+ * reports the tab itself, because the stack inside it hasn't mounted yet.
+ */
+const TAB_SCREENS: Record<string, string> = {
+  HomeTab: 'Home',
+  MapTab: 'MetroMap',
+  NetworkTab: 'Network',
+  SavedTab: 'Saved',
+  AlertsTab: 'Notifications',
+};
+
 /** The head for a screen, or for a deep link that arrived with only a code. */
 export function headForRoute(
   route: string,
@@ -38,6 +50,13 @@ export function headForRoute(
   stations: readonly Named[],
   lines: readonly Named[],
 ): Head {
+  const first = TAB_SCREENS[route];
+  if (first) {
+    // `navigate('HomeTab', { screen, params })` names the screen it wants.
+    const target = params as { screen?: string; params?: Params } | undefined;
+    return headForRoute(target?.screen ?? first, target?.params, stations, lines);
+  }
+
   const text = (key: string) => (typeof params?.[key] === 'string' ? (params[key] as string) : '');
   const nameOf = (list: readonly Named[], code: string) => list.find((item) => item.code === code)?.name;
 

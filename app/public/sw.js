@@ -18,6 +18,23 @@ const SHELL = '/app.html';
 const OLD_SHELL = '/';
 
 /**
+ * The site used to answer a missing script with a page and status 200, and
+ * that page may still be stored under the script's address.
+ */
+function isScript(response) {
+  return /javascript/.test(response.headers.get('content-type') || '');
+}
+
+/** Store a script the shell loads, unless a good copy is already here. */
+async function storeScript(cache, file) {
+  const stored = await cache.match(file);
+  if (stored && isScript(stored)) return;
+  const response = await fetch(file);
+  if (!response.ok || !isScript(response)) throw new Error(`${file} is not a script`);
+  await cache.put(file, response);
+}
+
+/**
  * Store the current shell together with the scripts it loads, scripts first. A
  * shell whose bundle isn't stored opens to a blank page offline, so if anything
  * here fails the previous shell and its bundle stay in use.
@@ -29,8 +46,8 @@ async function storeShell() {
   const cache = await caches.open(CACHE);
   const stored = await cache.match(SHELL);
   if (stored && (await stored.text()) === html) return;
-  const files = Array.from(html.matchAll(/(?:src|href)="(\/_expo\/static\/[^"]+)"/g), (match) => match[1]);
-  await Promise.all(files.map(async (file) => (await cache.match(file)) || cache.add(file)));
+  const files = Array.from(html.matchAll(/(?:src|href)="(\/_expo\/static\/[^"]+\.js)"/g), (match) => match[1]);
+  await Promise.all(files.map((file) => storeScript(cache, file)));
   await cache.put(SHELL, response);
 }
 
@@ -67,11 +84,12 @@ function isStaticAsset(url) {
 }
 
 async function cacheFirst(request) {
+  const isUsable = (response) => !new URL(request.url).pathname.endsWith('.js') || isScript(response);
   const cached = await caches.match(request);
-  if (cached) return cached;
+  if (cached && isUsable(cached)) return cached;
 
   const response = await fetch(request);
-  if (response.ok) {
+  if (response.ok && isUsable(response)) {
     const cache = await caches.open(CACHE);
     cache.put(request, response.clone());
   }

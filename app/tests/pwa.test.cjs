@@ -221,7 +221,7 @@ test('non-GET requests and other origins are left alone', () => {
 test('hashed bundles come from the cache, navigations from the network', async () => {
   const worker = loadWorker();
   const bundle = `${worker.origin}/_expo/static/js/web/index-abc123.js`;
-  worker.stored.set(bundle, { from: 'cache' });
+  worker.stored.set(bundle, { from: 'cache', headers: new Map([['content-type', 'text/javascript']]) });
 
   const asset = await worker.handle({ method: 'GET', mode: 'no-cors', url: bundle });
   assert.equal(asset.from, 'cache');
@@ -279,6 +279,10 @@ function offlineNavigate(worker, url) {
   return responded;
 }
 
+const page = (body, type = 'text/html') => ({
+  ok: true, body, headers: new Map([['content-type', type]]), text: async () => body, clone() { return this; },
+});
+
 /**
  * Installs the worker over what an earlier version stored, then opens each of
  * `visits`. Resolves to the store and what the last visit was answered with.
@@ -289,7 +293,7 @@ async function upgrade({ stored, responses, visits = [] }) {
   const get = async (request) => {
     const body = responses[key(request)];
     if (body === undefined) throw new Error('offline');
-    return { ok: true, body, text: async () => body, clone() { return this; } };
+    return page(body, /\.js$/.test(key(request)) ? 'text/javascript' : 'text/html');
   };
   const cache = {
     match: async (request) => stored.get(key(request)),
@@ -340,8 +344,7 @@ async function upgrade({ stored, responses, visits = [] }) {
 
 const NEW_BUNDLE = '/_expo/static/js/web/index-new.js';
 const NEW_SHELL = `<script src="${NEW_BUNDLE}" defer></script>`;
-const page = (body) => ({ ok: true, body, text: async () => body, clone() { return this; } });
-const before = () => new Map([['/', page('old shell')], ['/_expo/static/js/web/index-old.js', page('old bundle')]]);
+const before = () => new Map([['/', page('old shell')], ['/_expo/static/js/web/index-old.js', page('old bundle', 'text/javascript')]]);
 
 test('an update stores the new shell with the bundle it needs', async () => {
   const { stored } = await upgrade({ stored: before(), responses: { '/app.html': NEW_SHELL, [NEW_BUNDLE]: 'new bundle' } });
@@ -394,4 +397,11 @@ test('a visit after a deploy picks up the newer shell and its bundle', async () 
   });
   assert.equal(stored.get('/app.html').body, newer);
   assert.equal(stored.get('/_expo/static/js/web/index-newer.js').body, 'newer bundle');
+});
+
+test('a page stored under the bundle address is replaced before the shell is kept', async () => {
+  const stored = before().set(NEW_BUNDLE, page('<!DOCTYPE html>'));
+  await upgrade({ stored, responses: { '/app.html': NEW_SHELL, [NEW_BUNDLE]: 'new bundle' } });
+  assert.equal(stored.get(NEW_BUNDLE).body, 'new bundle');
+  assert.equal(stored.get('/app.html').body, NEW_SHELL);
 });
