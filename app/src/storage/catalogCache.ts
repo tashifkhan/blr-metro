@@ -34,11 +34,16 @@ export function catalogStaleTime<T>(query: Query<Cached<T>, Error, Cached<T>>): 
 }
 
 /**
- * The answer already on screen, after a refresh failed. It stays, since nothing
- * newer exists, but it is now a saved copy from `savedAt` and has to say so.
+ * What to show after a refresh failed: the newer of the answer on screen and
+ * the one in storage, marked as a saved copy from when it was fetched. The one
+ * on screen can be newer when its copy couldn't be written.
  */
-export function asSavedCopy<T>(shown: Cached<T>): Cached<T> {
-  return { ...shown, fromCache: true };
+export function savedCopy<T>(
+  shown: Cached<T> | undefined,
+  stored: { data: T; savedAt: number } | null,
+): Cached<T> | null {
+  const newest = shown && (!stored || shown.savedAt >= stored.savedAt) ? shown : stored;
+  return newest && { data: newest.data, savedAt: newest.savedAt, fromCache: true };
 }
 
 async function readThrough<T>(
@@ -53,18 +58,9 @@ async function readThrough<T>(
     offlineStore.put(key, data, savedAt).catch(() => undefined);
     return { data, savedAt, fromCache: false };
   } catch (error) {
-    // Nothing in storage is newer than a live answer still in memory.
-    if (shown && !shown.fromCache) return asSavedCopy(shown);
-
-    let stored: { payload: T; savedAt: number } | null = null;
-    try {
-      stored = await offlineStore.get<T>(key);
-    } catch {
-      stored = null;
-    }
-    if (stored) {
-      return { data: stored.payload, savedAt: stored.savedAt, fromCache: true };
-    }
+    const stored = await offlineStore.get<T>(key).catch(() => null);
+    const copy = savedCopy(shown, stored && { data: stored.payload, savedAt: stored.savedAt });
+    if (copy) return copy;
     throw error;
   }
 }

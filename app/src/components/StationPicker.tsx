@@ -9,6 +9,7 @@ import { StationListSkeleton } from './StationListSkeleton';
 import { StationSearchBar } from './StationSearchBar';
 import { Touchable } from './Touchable';
 import { EmptyState } from './EmptyState';
+import { ErrorState } from './ErrorState';
 import { useStationSearchQuery } from '../hooks';
 import { useIsDesktop } from '../hooks/useIsDesktop';
 import { spacing, radius, emphasis } from '../theme';
@@ -62,7 +63,7 @@ function PickerSheet({
   const [searchText, setSearchText] = useState('');
   // Filtering runs against the catalog already in memory, so waiting out a
   // debounce only makes the list lag behind the keys.
-  const { data, isLoading } = useStationSearchQuery(searchText);
+  const { data, isLoading, failed, refetch } = useStationSearchQuery(searchText);
 
   const latestOnSelect = useRef(onSelect);
   latestOnSelect.current = onSelect;
@@ -115,6 +116,8 @@ function PickerSheet({
 
         {isLoading ? (
           <StationListSkeleton />
+        ) : failed ? (
+          <ErrorState message="Could not load stations" onRetry={refetch} />
         ) : (
           <FlatList
             data={data}

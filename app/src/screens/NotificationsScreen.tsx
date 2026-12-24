@@ -63,6 +63,12 @@ export function NotificationsScreen() {
             message="Couldn't load BMRCL notices"
             onRetry={refetch}
           />
+        ) : isOfflineCopy ? (
+          <EmptyState
+            title="No saved notices"
+            subtitle="There were none when this copy was saved. Newer ones will appear when you're back online."
+            icon="cloud-offline-outline"
+          />
         ) : (
           <EmptyState
             title="No notices right now"

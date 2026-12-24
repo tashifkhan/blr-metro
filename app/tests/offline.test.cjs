@@ -90,21 +90,49 @@ test('a catalog that was never fetched still fails when the network does', async
   );
 });
 
-test('a failed refresh keeps the answer on screen and marks it as a saved copy', async () => {
+test('after a failed refresh the newest answer stays, marked as a saved copy', async () => {
   const { cache } = loadCache();
-  const live = await cache.lines(async () => ['delhi']);
-  // Storage holding something else shows which copy comes back.
-  await cache.lines(async () => ['stored later']);
+  const offline = async () => {
+    throw new Error('offline');
+  };
+  const stored = await cache.lines(async () => ['stored']);
 
-  const again = await cache.lines(
-    async () => {
-      throw new Error('offline');
-    },
-    { ...live, savedAt: 123 },
-  );
-  same(again.data, ['delhi']);
-  assert.equal(again.fromCache, true);
-  assert.equal(again.savedAt, 123, 'the time it was fetched, not the time the refresh failed');
+  // The answer on screen is newer: its copy could not be written. However many
+  // refreshes fail, the older one in storage must not take its place.
+  const shown = { data: ['on screen'], savedAt: stored.savedAt + 1, fromCache: false };
+  const once = await cache.lines(offline, shown);
+  same(once, { data: ['on screen'], savedAt: shown.savedAt, fromCache: true });
+  same(await cache.lines(offline, once), once);
+
+  // Another screen fetched a newer one since.
+  const older = await cache.lines(offline, { data: ['on screen'], savedAt: 123, fromCache: false });
+  same(older, { ...stored, fromCache: true });
+});
+
+test('queries run without a connection, so they can answer from storage', async () => {
+  const query = require('@tanstack/react-query');
+  const exports = {};
+  vm.runInNewContext(transpile('src/api/queryClient.ts'), { exports, require: () => query });
+  query.onlineManager.setOnline(false);
+  const observer = new query.QueryObserver(exports.queryClient, {
+    queryKey: ['stations-cache'],
+    queryFn: async () => ['KGWA'],
+  });
+  try {
+    const data = await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`still ${observer.getCurrentResult().fetchStatus}`)), 500);
+      observer.subscribe((result) => {
+        if (!result.data) return;
+        clearTimeout(timer);
+        resolve(result.data);
+      });
+    });
+    same(data, ['KGWA']);
+  } finally {
+    observer.destroy();
+    exports.queryClient.clear();
+    query.onlineManager.setOnline(true);
+  }
 });
 
 test('copies stored by earlier versions still load', async () => {
@@ -190,11 +218,12 @@ test('a journey shows before its copy is written, and a failed write is no error
   let saved = 0;
   let down = false;
   const mocks = {
-    '../storage/catalogCache': { asSavedCopy: loadExports('src/storage/catalogCache.ts').asSavedCopy },
+    '../storage/catalogCache': { savedCopy: loadExports('src/storage/catalogCache.ts').savedCopy },
     '../storage/stationSearchCacheRepository': {},
     '../storage/popularRoutesRepository': {
       popularRoutesRepository: {
         savePlannedJourney: () => new Promise((resolve, reject) => { finishWrite = { resolve, reject }; }),
+        getPlannedJourney: async () => ({ plan: 'an older plan', savedAt: 1 }),
       },
     },
     './bmrcApi': {
@@ -230,4 +259,6 @@ test('a journey shows before its copy is written, and a failed write is no error
   assert.equal(kept.data, plan);
   assert.equal(kept.fromCache, true);
   assert.equal(kept.savedAt, 123);
+  const again = await service.planJourneyWithLocalCache(request, kept, () => saved++);
+  assert.equal(again.data, plan, 'an older plan on disk replaced it');
 });
