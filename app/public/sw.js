@@ -10,50 +10,69 @@
  * fare or a stale alert is worse than an error.
  */
 
+// Renaming this deletes every stored bundle on the next update, including the
+// one a page still on screen needs. Leave it unless the stored data is bad.
 const CACHE = 'namma-metro-v1';
-// The app with no page content in it, so an offline deep link doesn't flash
-// the text of the home page first.
+// The app with no page content in it, so an offline deep link doesn't flash the
+// text of the home page first.
 const SHELL = '/app.html';
-// Where the shell was kept before it had a file of its own.
-const OLD_SHELL = '/';
 
 /**
- * The site used to answer a missing script with a page and status 200, and
- * that page may still be stored under the script's address.
+ * The hashed files a page names: its scripts, and fonts it preloads. Without
+ * them a stored page opens to nothing, or with its icons missing.
  */
-function isScript(response) {
-  return /javascript/.test(response.headers.get('content-type') || '');
-}
-
-/** Store a script the shell loads, unless a good copy is already here. */
-async function storeScript(cache, file) {
-  const stored = await cache.match(file);
-  if (stored && isScript(stored)) return;
-  const response = await fetch(file);
-  if (!response.ok || !isScript(response)) throw new Error(`${file} is not a script`);
-  await cache.put(file, response);
+function bundleFiles(html) {
+  return Array.from(html.matchAll(/(?:src|href)="(\/(?:_expo\/static|assets)\/[^"]+)"/g), (match) => match[1]);
 }
 
 /**
- * Store the current shell together with the scripts it loads, scripts first. A
- * shell whose bundle isn't stored opens to a blank page offline, so if anything
- * here fails the previous shell and its bundle stay in use.
+ * Whether a response is the file its path names. A missing file used to be
+ * answered with the front page and a 200, and earlier versions of this worker
+ * stored that as the script.
  */
-async function storeShell() {
+function isRealFile(path, response) {
+  const type = response.headers.get('content-type') || '';
+  return response.ok && (path.endsWith('.js') ? /javascript/i.test(type) : !/text\/html/i.test(type));
+}
+
+/** The stored copy of a file. One that turns out to be something else is dropped. */
+async function storedFile(cache, path) {
+  const response = await cache.match(path);
+  if (!response || isRealFile(path, response)) return response;
+  await cache.delete(path);
+  return undefined;
+}
+
+async function downloadFile(cache, path) {
+  const response = await fetch(path);
+  if (!isRealFile(path, response)) throw new Error(`${path} is not the file it should be`);
+  await cache.put(path, response);
+}
+
+/**
+ * Bring the stored shell up to date, the files it loads first and the shell
+ * last. A shell without its bundle opens to nothing, so until the bundle is
+ * here the last working pair stays.
+ *
+ * Only an install downloads what is missing. After a deploy the page someone
+ * opened is already fetching the new bundle, and `cacheFirst` calls this again
+ * once that has been stored, so it is never downloaded twice.
+ */
+async function refreshShell({ download = false } = {}) {
   const response = await fetch(new Request(SHELL, { cache: 'no-cache' }));
   if (!response.ok) return;
-  const html = await response.clone().text();
   const cache = await caches.open(CACHE);
-  const stored = await cache.match(SHELL);
-  if (stored && (await stored.text()) === html) return;
-  const files = Array.from(html.matchAll(/(?:src|href)="(\/_expo\/static\/[^"]+\.js)"/g), (match) => match[1]);
-  await Promise.all(files.map((file) => storeScript(cache, file)));
+  const files = bundleFiles(await response.clone().text());
+  const stored = await Promise.all(files.map((file) => storedFile(cache, file)));
+  const missing = files.filter((_, index) => !stored[index]);
+  if (missing.length > 0 && !download) return;
+  await Promise.all(missing.map((file) => downloadFile(cache, file)));
   await cache.put(SHELL, response);
 }
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    storeShell()
+    refreshShell({ download: true })
       // Failing here must not fail the install.
       .catch(() => {})
       .then(() => self.skipWaiting()),
@@ -83,24 +102,59 @@ function isStaticAsset(url) {
   );
 }
 
-async function cacheFirst(request) {
-  const isUsable = (response) => !new URL(request.url).pathname.endsWith('.js') || isScript(response);
-  const cached = await caches.match(request);
-  if (cached && isUsable(cached)) return cached;
+async function cacheFirst(event, afterStoring = () => {}) {
+  const { request } = event;
+  const path = new URL(request.url).pathname;
+  const cache = await caches.open(CACHE);
+  const cached = await storedFile(cache, request.url);
+  if (cached) return cached;
 
   const response = await fetch(request);
-  if (response.ok && isUsable(response)) {
-    const cache = await caches.open(CACHE);
-    cache.put(request, response.clone());
+  if (isRealFile(path, response)) {
+    const copy = response.clone();
+    const store = async () => {
+      await cache.put(request, copy);
+      await afterStoring();
+    };
+    event.waitUntil(store().catch(() => {}));
   }
   return response;
 }
 
-/** The stored app. Before there was a shell file, each visited page was kept. */
-async function offlinePage(request, error) {
-  const page = (await caches.match(SHELL)) || (await caches.match(request)) || (await caches.match(OLD_SHELL));
-  if (page) return page;
-  throw error;
+/** Whether the scripts a stored page loads are stored too. */
+async function canStart(cache, page) {
+  const scripts = bundleFiles(await page.clone().text()).filter((file) => file.endsWith('.js'));
+  const stored = await Promise.all(scripts.map((file) => storedFile(cache, file)));
+  return stored.every(Boolean);
+}
+
+/**
+ * The stored page to show without a connection: the shell, then this address,
+ * then any other page, since they all run the same app. Earlier versions stored
+ * pages without waiting for their bundle, so one that can't start is passed
+ * over while there is one that can.
+ */
+async function offlinePage(request) {
+  const cache = await caches.open(CACHE);
+  const pages = (await cache.keys()).filter(({ url }) => !isImmutable(new URL(url)) && !isStaticAsset(new URL(url)));
+  for (const key of [SHELL, request, ...pages]) {
+    const page = await cache.match(key);
+    if (page && (await canStart(cache, page))) return page;
+  }
+  return (await cache.match(request)) || (await cache.match(SHELL)) || cache.match('/');
+}
+
+/** Pages come from the network and are not stored. The shell stands in offline. */
+async function openPage(event) {
+  try {
+    const response = await fetch(event.request);
+    if (response.ok) event.waitUntil(refreshShell().catch(() => {}));
+    return response;
+  } catch (error) {
+    const stored = await offlinePage(event.request);
+    if (stored) return stored;
+    throw error;
+  }
 }
 
 self.addEventListener('fetch', (event) => {
@@ -116,18 +170,17 @@ self.addEventListener('fetch', (event) => {
   // live. These go straight to the network.
   if (url.pathname === '/api' || url.pathname.startsWith('/api/')) return;
 
-  if (isImmutable(url) || isStaticAsset(url)) {
-    event.respondWith(cacheFirst(request));
+  if (isImmutable(url)) {
+    event.respondWith(cacheFirst(event, refreshShell));
+    return;
+  }
+  if (isStaticAsset(url)) {
+    event.respondWith(cacheFirst(event));
     return;
   }
 
-  // Every other path is a client-side route. Each page carries the same app,
-  // so offline the stored shell can answer any of them. Visited pages aren't
-  // stored: a new page kept without its bundle would open blank offline. A
-  // visit is when a newer shell gets picked up, since this file rarely changes.
+  // Every other path is a client-side route.
   if (request.mode === 'navigate') {
-    const page = fetch(request);
-    event.respondWith(page.catch((error) => offlinePage(request, error)));
-    event.waitUntil(page.then(storeShell).catch(() => {}));
+    event.respondWith(openPage(event));
   }
 });
