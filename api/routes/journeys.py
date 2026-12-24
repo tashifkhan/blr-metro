@@ -19,6 +19,8 @@ def bind(cache: CatalogCache, fares: FareCache) -> APIRouter:
         strategy: Literal["least-distance", "minimum-interchange"] = "least-distance",
     ) -> JourneyPlan:
         catalog = await cache.get()
+        # Read now: the list can recover while the fare is on its way.
+        degraded = cache.degraded
         planned = await plan_journey(
             catalog,
             fares,
@@ -26,7 +28,7 @@ def bind(cache: CatalogCache, fares: FareCache) -> APIRouter:
             to_station_code,
             strategy,
         )
-        fare_policy(response, planned.fare_seconds_left, cache.degraded)
+        fare_policy(response, planned.fare_seconds_left, degraded)
         return planned.plan
 
     return router
