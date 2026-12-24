@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-26
+
+- The Android download is about a quarter of its old size.
+- Trips you've planned open offline. Until now a saved plan was never read back.
+- Fares and notices that couldn't be refreshed are marked as saved copies, with the time they were saved.
+- Reversing a trip or changing a station no longer shows the old trip's fare while the new one loads.
+- BTM Layout, SG Palya and NS Palya-JP Nagar keep their capital letters.
+- The station picker opens faster, and the app redraws less as you use it.
+- The website opens faster. On a slow phone, Plan shows in about 2 seconds instead of 4, and station and line pages show their text before the app has loaded.
+- Losing signal while the website is open shows your saved data instead of loading forever.
+- Every station and line has its own web page and title, and search engines can find them. Broken links say so.
+- The API runs in Mumbai and answers repeat requests from a cache, and a slow BMRCL site no longer slows every request. Its overview page lists every endpoint with a button to try it.
+
 ## [1.2.2] - 2026-12-18
 
 - On Android 14 and later, swipe back from Appearance to preview Settings behind it. Drag back to the edge to cancel, or release to return to Settings.
