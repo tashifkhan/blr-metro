@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from collections import OrderedDict
 from dataclasses import dataclass, field
 
 from clients.bmrc import BmrcClient
@@ -25,11 +26,14 @@ def _optional_int(value: object) -> int | None:
     return int(value)
 
 
+FARE_CACHE_LIMIT = 1024
+
+
 @dataclass
 class FareCache:
     ttl_seconds: float
     client: BmrcClient
-    entries: dict[tuple[str, str, str, str], tuple[float, dict]] = field(default_factory=dict)
+    entries: OrderedDict[tuple[str, str, str, str], tuple[float, dict]] = field(default_factory=OrderedDict)
 
     async def quote(self, origin: Station, origin_line: int, destination: Station, destination_line: int) -> dict:
         key = (origin.code, str(origin_line), destination.code, str(destination_line))
@@ -53,13 +57,14 @@ class FareCache:
                 message or "BMRCL did not return a fare.",
             )
         self.entries[key] = (now, results)
+        self.entries.move_to_end(key)
+        if len(self.entries) > FARE_CACHE_LIMIT:
+            self.entries.popitem(last=False)
         return results
 
 
-def _strategies_differ(catalog: Catalog, origin: str, destination: str) -> bool:
-    least = find_path(catalog, origin, destination, "least-distance")
-    minimum = find_path(catalog, origin, destination, "minimum-interchange")
-    return least.codes != minimum.codes
+def _other(strategy: Strategy) -> Strategy:
+    return "minimum-interchange" if strategy == "least-distance" else "least-distance"
 
 
 async def plan_journey(
@@ -89,7 +94,8 @@ async def plan_journey(
         from_station=ref_for(origin),
         to_station=ref_for(destination),
         strategy=strategy,
-        strategies_differ=_strategies_differ(catalog, origin_code, destination_code),
+        strategies_differ=path.codes
+        != find_path(catalog, origin_code, destination_code, _other(strategy)).codes,
         station_count=path.hops,
         legs=legs,
         interchanges=interchanges,

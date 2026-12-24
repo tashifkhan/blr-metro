@@ -1,5 +1,6 @@
 """The only place this process talks to english.bmrc.co.in."""
 
+import asyncio
 from typing import Any
 
 import httpx
@@ -11,8 +12,15 @@ from core.errors import UpstreamApiError
 class BmrcClient:
     def __init__(self, client: httpx.AsyncClient | None = None) -> None:
         self._client = client
+        self._loop: asyncio.AbstractEventLoop | None = None
 
     def _http(self) -> httpx.AsyncClient:
+        # Vercel can run each request on a new event loop, and a kept-alive
+        # connection from an older loop fails when it is used again.
+        loop = asyncio.get_running_loop()
+        if self._loop is not None and self._loop is not loop:
+            self._client = None
+        self._loop = loop
         if self._client is None:
             self._client = httpx.AsyncClient(
                 base_url=str(settings.bmrc_base_url),
