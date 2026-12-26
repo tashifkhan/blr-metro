@@ -9,7 +9,7 @@ import { Appbar, Text, useTheme } from 'react-native-paper';
 import {
   useJourneyPlanCachedQuery,
   useMetroLinesQuery,
-  useStationSearchQuery,
+  useStationsQuery,
 } from '../hooks';
 import { StrategyToggle } from '../components/StrategyToggle';
 import { RouteSegmentView } from '../components/RouteSegmentView';
@@ -161,7 +161,7 @@ export function JourneyResultsScreen() {
   }, [isFocused, isPending, isPlaceholderData, plan, isError, journeyKey, haptics]);
 
   const { data: lines } = useMetroLinesQuery();
-  const { data: allStations } = useStationSearchQuery('');
+  const { data: allStations } = useStationsQuery();
 
   // A sideways swipe flips between the two strategies, but only when they
   // give different routes. Otherwise the swipe would reload the same plan.

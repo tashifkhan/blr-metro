@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 import Ionicons from '../../icons/Ionicons';
@@ -49,13 +49,21 @@ export function StationMap({ code, height = 240, onOpenMap, onSelectStation, sty
         : null,
     [station],
   );
+  const hasChip = Boolean(onOpenMap);
   const obstacles = useMemo(
     () =>
-      onOpenMap && cardWidth > 0
+      hasChip && cardWidth > 0
         ? [{ x0: cardWidth - CHIP_WIDTH - spacing.md - 4, y0: height - CHIP_HEIGHT - spacing.md - 4, x1: cardWidth, y1: height }]
         : [],
-    [onOpenMap, cardWidth, height],
+    [hasChip, cardWidth, height],
   );
+
+  const latestOnSelect = useRef(onSelectStation);
+  latestOnSelect.current = onSelectStation;
+  const handleSelect = useCallback((picked: string | null) => {
+    const other = picked && picked !== station?.code ? STATION_BY_CODE.get(picked) : undefined;
+    if (other) latestOnSelect.current?.(other.code, other.name);
+  }, [station]);
 
   if (!station || !fit) return null;
 
@@ -67,11 +75,7 @@ export function StationMap({ code, height = 240, onOpenMap, onSelectStation, sty
     >
       <NetworkMapCanvas
         selectedCode={station.code}
-        onSelect={(picked) => {
-          if (!picked || picked === station.code || !onSelectStation) return;
-          const other = STATION_BY_CODE.get(picked);
-          if (other) onSelectStation(other.code, other.name);
-        }}
+        onSelect={handleSelect}
         fit={fit}
         wheelZoom="modifier"
         terrain={false}
