@@ -90,18 +90,21 @@ test('a catalog that was never fetched still fails when the network does', async
   );
 });
 
-test('a failed refresh keeps the live copy instead of marking it offline', async () => {
+test('a failed refresh keeps the answer on screen and marks it as a saved copy', async () => {
   const { cache } = loadCache();
   const live = await cache.lines(async () => ['delhi']);
+  // Storage holding something else shows which copy comes back.
+  await cache.lines(async () => ['stored later']);
 
   const again = await cache.lines(
     async () => {
       throw new Error('offline');
     },
-    live,
+    { ...live, savedAt: 123 },
   );
-  assert.equal(again.fromCache, false);
   same(again.data, ['delhi']);
+  assert.equal(again.fromCache, true);
+  assert.equal(again.savedAt, 123, 'the time it was fetched, not the time the refresh failed');
 });
 
 test('copies stored by earlier versions still load', async () => {
@@ -174,20 +177,34 @@ test('a failed write does not turn a good response into an error', async () => {
   }
 });
 
+function loadExports(path) {
+  const exports = {};
+  vm.runInNewContext(transpile(path), { exports, require: () => ({}) });
+  return exports;
+}
+
 test('a journey shows before its copy is written, and a failed write is no error', async () => {
   const exports = {};
   const plan = { strategy: 'least-distance' };
   let finishWrite;
   let saved = 0;
+  let down = false;
   const mocks = {
-    '../storage/catalogCache': {},
+    '../storage/catalogCache': { asSavedCopy: loadExports('src/storage/catalogCache.ts').asSavedCopy },
     '../storage/stationSearchCacheRepository': {},
     '../storage/popularRoutesRepository': {
       popularRoutesRepository: {
         savePlannedJourney: () => new Promise((resolve, reject) => { finishWrite = { resolve, reject }; }),
       },
     },
-    './bmrcApi': { bmrcApi: { planJourney: async () => plan } },
+    './bmrcApi': {
+      bmrcApi: {
+        planJourney: async () => {
+          if (down) throw new Error('offline');
+          return plan;
+        },
+      },
+    },
   };
   vm.runInNewContext(transpile('src/services/dmrcService.ts'), { exports, require: (name) => mocks[name] });
   const service = new exports.DmrcService({});
@@ -206,4 +223,11 @@ test('a journey shows before its copy is written, and a failed write is no error
   await new Promise(setImmediate);
   assert.equal(second.fromCache, false);
   assert.equal(saved, 1);
+
+  // Planning it again fails: the plan stays, dated when it was fetched.
+  down = true;
+  const kept = await service.planJourneyWithLocalCache(request, { ...first, savedAt: 123 }, () => saved++);
+  assert.equal(kept.data, plan);
+  assert.equal(kept.fromCache, true);
+  assert.equal(kept.savedAt, 123);
 });

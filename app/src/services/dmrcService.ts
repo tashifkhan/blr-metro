@@ -1,5 +1,5 @@
 import type { ApiClient } from '../api/client';
-import { catalogCache, type Cached } from '../storage/catalogCache';
+import { asSavedCopy, catalogCache, type Cached } from '../storage/catalogCache';
 import { popularRoutesRepository } from '../storage/popularRoutesRepository';
 import { stationSearchCacheRepository } from '../storage/stationSearchCacheRepository';
 import type {
@@ -88,8 +88,8 @@ export class DmrcService {
       return { data: plan, savedAt, fromCache: false };
     } catch (error) {
       // Keep the plan already on screen rather than swapping in an older
-      // stored one and calling it offline.
-      if (shown && !shown.fromCache) return shown;
+      // stored one.
+      if (shown && !shown.fromCache) return asSavedCopy(shown);
 
       const cached = await popularRoutesRepository.getPlannedJourney(
         fromStationCode,

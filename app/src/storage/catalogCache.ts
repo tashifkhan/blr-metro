@@ -19,8 +19,9 @@ import type {
  */
 export interface Cached<T> {
   data: T;
+  /** When the network gave this answer. */
   savedAt: number;
-  /** True when this answer came from storage because the network failed. */
+  /** True when the network failed and this is an earlier answer. */
   fromCache: boolean;
 }
 
@@ -30,6 +31,14 @@ export interface Cached<T> {
  */
 export function catalogStaleTime<T>(query: Query<Cached<T>, Error, Cached<T>>): number {
   return query.state.data?.fromCache ? 0 : 5 * 60_000;
+}
+
+/**
+ * The answer already on screen, after a refresh failed. It stays, since nothing
+ * newer exists, but it is now a saved copy from `savedAt` and has to say so.
+ */
+export function asSavedCopy<T>(shown: Cached<T>): Cached<T> {
+  return { ...shown, fromCache: true };
 }
 
 async function readThrough<T>(
@@ -44,10 +53,8 @@ async function readThrough<T>(
     offlineStore.put(key, data, savedAt).catch(() => undefined);
     return { data, savedAt, fromCache: false };
   } catch (error) {
-    // A failed refresh must not replace a live copy with the stored one: that
-    // would stamp the screen as offline while the newer data is still in
-    // memory. The stored document only stands in when there is nothing else.
-    if (shown && !shown.fromCache) return shown;
+    // Nothing in storage is newer than a live answer still in memory.
+    if (shown && !shown.fromCache) return asSavedCopy(shown);
 
     let stored: { payload: T; savedAt: number } | null = null;
     try {
