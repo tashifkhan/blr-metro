@@ -2,6 +2,12 @@ import type { LinkingOptions } from '@react-navigation/native';
 
 import type { RootTabParamList } from './types';
 
+/** The API takes codes in either case, so links in lower case are out there. */
+const upper = (code: string) => code.toUpperCase();
+const station = { stationCode: upper };
+const line = { lineCode: upper };
+const journey = { fromCode: upper, toCode: upper };
+
 /**
  * Client-side routes for the web build. Tab switches, pushed pages, and the
  * search query all land in the URL, so pages are shareable and the browser
@@ -25,8 +31,8 @@ export const navigationLinking: LinkingOptions<RootTabParamList> = {
         path: '',
         screens: {
           Home: '',
-          JourneyResults: 'journey/:fromCode/:toCode',
-          StationDetail: 'station/:stationCode',
+          JourneyResults: { path: 'journey/:fromCode/:toCode', parse: journey },
+          StationDetail: { path: 'station/:stationCode', parse: station },
           Settings: 'settings',
           Appearance: { path: 'settings/appearance', alias: ['appearance'] },
           About: 'about',
@@ -36,7 +42,7 @@ export const navigationLinking: LinkingOptions<RootTabParamList> = {
         path: 'map',
         screens: {
           MetroMap: '',
-          StationDetail: 'station/:stationCode',
+          StationDetail: { path: 'station/:stationCode', parse: station },
         },
       },
       NetworkTab: {
@@ -44,10 +50,11 @@ export const navigationLinking: LinkingOptions<RootTabParamList> = {
         initialRouteName: 'Network',
         screens: {
           Network: { path: '', alias: [{ path: 'search', exact: true }] },
-          LineStations: ':lineCode',
+          LineStations: { path: ':lineCode', parse: line },
           StationDetail: {
             path: 'station/:stationCode',
-            alias: [{ path: 'search/station/:stationCode', exact: true }],
+            alias: [{ path: 'search/station/:stationCode', exact: true, parse: station }],
+            parse: station,
           },
         },
       },
@@ -56,8 +63,8 @@ export const navigationLinking: LinkingOptions<RootTabParamList> = {
         initialRouteName: 'Saved',
         screens: {
           Saved: '',
-          JourneyResults: 'journey/:fromCode/:toCode',
-          StationDetail: 'station/:stationCode',
+          JourneyResults: { path: 'journey/:fromCode/:toCode', parse: journey },
+          StationDetail: { path: 'station/:stationCode', parse: station },
         },
       },
       AlertsTab: {

@@ -53,6 +53,13 @@
       }
     },
     {
+      "src": "/(?:docs(?:/.*)?|redoc|openapi.json|api/docs|api/v1/.*)",
+      "headers": {
+        "X-Robots-Tag": "noindex"
+      },
+      "continue": true
+    },
+    {
       "src": "/api(?:/.*)?",
       "dest": "/api/index.py"
     },
@@ -78,8 +85,30 @@
       "handle": "filesystem"
     },
     {
+      "src": "/(?:saved/)?journey/[^/]+/[^/]+/?",
+      "dest": "/app.html"
+    },
+    {
+      "src": "/(?:saved|lines|map|search)/station/[^/]+/?",
+      "dest": "/app.html"
+    },
+    {
+      "src": "/(?:saved|search|appearance|settings|settings/appearance)/?",
+      "dest": "/app.html"
+    },
+    {
+      "src": "/(map|lines|notifications|about)/?",
+      "dest": "/$1.html"
+    },
+    {
+      "src": "/(lines|station)/([A-Za-z0-9]+)/?",
+      "dest": "/$1/$2.html",
+      "check": true
+    },
+    {
       "src": "/.*",
-      "dest": "/index.html"
+      "status": 404,
+      "dest": "/404.html"
     }
   ]
 }

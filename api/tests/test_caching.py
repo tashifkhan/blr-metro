@@ -1,45 +1,18 @@
 """CDN headers, and how the station list behaves when BMRCL is slow or down."""
 
 import asyncio
-import json
-import re
 import time
 from dataclasses import replace
-from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
 
 import main
-from core.errors import UpstreamApiError
 from core.single_flight import LoopLock
 from services.catalog import CatalogCache
 from services.graph import adjacency
 from services.planner import FARE_CACHE_LIMIT, FareCache
+from tests.fakes import FARE_ROW, ROWS, Upstream, cdn_seconds
 
-ROWS = json.loads((Path(__file__).parent / "fixtures" / "stations.json").read_text(encoding="utf-8"))
-
-
-FARE_ROW = {"TValue": 70, "PeakCSCValue": 66, "CSCValue": 63, "GTValue": 60, "FareZone": "1"}
-
-
-class Upstream:
-    """BMRCL, with each part able to be slow, down or wrong."""
-
-    def __init__(self, delay: float = 0.0, fail: bool = False, stations=ROWS, news=None, fare=None) -> None:
-        self.delay, self.fail, self.calls, self.fare_calls = delay, fail, 0, 0
-        self.stations, self.news, self.fare = stations, news or {"results": []}, fare or FARE_ROW
-
-    async def get_json(self, path):
-        self.calls += 1
-        await asyncio.sleep(self.delay)
-        if self.fail:
-            raise UpstreamApiError("down")
-        return self.news if "news" in path else self.stations
-
-    async def post_json(self, _path, _body):
-        self.fare_calls += 1
-        return {"results": self.fare}
 
 
 def cache_for(upstream, **kwargs) -> CatalogCache:
@@ -126,34 +99,6 @@ async def test_a_broken_station_list_never_replaces_a_good_one(rows):
     cache.fresh_until = 0
     assert await cache.get() is good
     assert cache.degraded
-
-
-@pytest.fixture
-def upstream(monkeypatch):
-    fake = Upstream()
-    monkeypatch.setattr(main.catalog_cache, "client", fake)
-    monkeypatch.setattr(main.fare_cache, "client", fake)
-    monkeypatch.setattr(main.bmrc_client, "get_json", fake.get_json)
-
-    def reset():
-        main.catalog_cache.current = None
-        main.catalog_cache.fresh_until = 0
-        main.catalog_cache.degraded = False
-        main.fare_cache.entries.clear()
-
-    reset()
-    yield fake
-    reset()
-
-
-@pytest.fixture
-def client(upstream):
-    with TestClient(main.app) as test_client:
-        yield test_client
-
-
-def cdn_seconds(response) -> int:
-    return int(re.search(r"s-maxage=(\d+)", response.headers["cache-control"]).group(1))
 
 
 PLAN = "/api/v1/journeys/plan?from_station_code=WHTM&to_station_code=CBPK"

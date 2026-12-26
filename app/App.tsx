@@ -15,6 +15,7 @@ import { useIsDesktop } from './src/hooks/useIsDesktop';
 import { RootTabs } from './src/navigation/RootTabs';
 import { DesktopRoot } from './src/navigation/DesktopRoot';
 import { navigationLinking } from './src/navigation/linking';
+import { documentTitle } from './src/seo/documentTitle';
 import type { RootTabParamList } from './src/navigation/types';
 import { MetroNetworkProvider, useMetroNetwork } from './src/network';
 import { SavedProvider, useSaved } from './src/saved/SavedContext';
@@ -73,6 +74,7 @@ function AppInner() {
           ref={navigationRef}
           theme={navTheme}
           linking={navigationLinking}
+          documentTitle={documentTitle}
           onReady={syncPredictiveBack}
           onStateChange={syncPredictiveBack}
         >
