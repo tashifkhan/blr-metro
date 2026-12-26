@@ -179,13 +179,6 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingHorizontal: spacing.xs,
   },
-  brandMark: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.icon,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   brandText: {
     flex: 1,
     gap: 1,

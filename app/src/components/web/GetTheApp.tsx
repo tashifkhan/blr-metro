@@ -133,7 +133,7 @@ export function GetTheApp() {
 
   return (
     <View style={styles.section}>
-      <SectionHeader title="Get the app" icon="phone-portrait-outline" />
+      <SectionHeader title="Get the app" />
       <Card radius={radius.hero} style={styles.card}>
         {install.canInstall ? (
           <>

@@ -108,7 +108,7 @@ export function AboutScreen() {
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      <Card radius={radius.hero} elevated style={styles.introCard}>
+      <Card radius={radius.hero} tone="default" style={styles.introCard}>
         <View style={styles.intro}>
           <Text variant="headlineSmall" style={[emphasis.heavy, { color: theme.colors.onSurface }]}>
             Namma Metro
@@ -124,7 +124,7 @@ export function AboutScreen() {
       <GetTheApp />
 
       <View style={styles.section}>
-        <SectionHeader title="Where the data comes from" icon="git-network-outline" />
+        <SectionHeader title="Where the data comes from" />
         <View style={styles.sourceList}>
           {SOURCES.map((source) => (
             <Card key={source.operator} radius={radius.hero} style={styles.sourceCard}>
@@ -160,7 +160,7 @@ export function AboutScreen() {
       </View>
 
       <View style={styles.section}>
-        <SectionHeader title="Links" icon="link-outline" />
+        <SectionHeader title="Links" />
         <Card radius={radius.hero} style={styles.linkCard}>
           <LinkRow
             icon="code-slash-outline"
@@ -172,7 +172,7 @@ export function AboutScreen() {
       </View>
 
       <View style={styles.section}>
-        <SectionHeader title="Privacy" icon="lock-closed-outline" />
+        <SectionHeader title="Privacy" />
         <Text variant="bodyMedium" style={[styles.note, { color: theme.colors.onSurfaceVariant }]}>
           There are no accounts and no analytics. Your searches, saved routes and theme
           settings stay on this device, and nothing sent to the API identifies you.
@@ -180,7 +180,7 @@ export function AboutScreen() {
       </View>
 
       <View style={styles.section}>
-        <SectionHeader title="Version" icon="information-circle-outline" />
+        <SectionHeader title="Version" />
         <Card radius={radius.hero} style={styles.detailCard}>
           <DetailRow label="App" value={version} />
           <View style={[styles.divider, { backgroundColor: fills.hairline }]} />

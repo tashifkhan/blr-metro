@@ -1,11 +1,10 @@
+import { isPlannedJourney, journeyKey, type StoredJourney } from './storedJourney';
 import { readJson, writeJson } from './webStore';
 import type {
-  JourneyScope,
   PlannedJourney,
   PopularRouteEntry,
   RouteStrategy,
 } from '../types';
-import type { StoredJourney } from './storedJourney';
 
 const STORAGE_KEY = 'dmrc:popularRoutes';
 
@@ -18,47 +17,19 @@ interface StoredRoute {
   lastFetchedAt: number;
 }
 
-function buildRouteKey(
-  fromStationCode: string,
-  toStationCode: string,
-  strategy: RouteStrategy,
-  scope: JourneyScope = 'dmrc',
-): string {
-  return `${scope}:${fromStationCode.trim().toUpperCase()}_${toStationCode.trim().toUpperCase()}_${strategy}`;
-}
-
-function isPlannedJourney(value: unknown): value is PlannedJourney {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
-  const candidate = value as Partial<PlannedJourney>;
-  return (
-    typeof candidate.source === 'string' &&
-    typeof candidate.strategy === 'string' &&
-    typeof candidate.station_count === 'number' &&
-    typeof candidate.total_time === 'string' &&
-    Array.isArray(candidate.legs) &&
-    typeof candidate.fare === 'object' &&
-    candidate.fare !== null
-  );
-}
-
 function readAll(): Record<string, StoredRoute> {
   return readJson<Record<string, StoredRoute>>(STORAGE_KEY) ?? {};
 }
 
 export const popularRoutesRepository = {
-  buildRouteKey,
-
   async savePlannedJourney(
     fromStationCode: string,
     toStationCode: string,
     strategy: RouteStrategy,
     plan: PlannedJourney,
-    scope: JourneyScope = 'dmrc',
   ): Promise<void> {
     const routes = readAll();
-    const routeKey = buildRouteKey(fromStationCode, toStationCode, strategy, scope);
+    const routeKey = journeyKey(fromStationCode, toStationCode, strategy);
     const existing = routes[routeKey];
 
     routes[routeKey] = {
@@ -77,9 +48,8 @@ export const popularRoutesRepository = {
     fromStationCode: string,
     toStationCode: string,
     strategy: RouteStrategy,
-    scope: JourneyScope = 'dmrc',
   ): Promise<StoredJourney | null> {
-    const stored = readAll()[buildRouteKey(fromStationCode, toStationCode, strategy, scope)];
+    const stored = readAll()[journeyKey(fromStationCode, toStationCode, strategy)];
     if (!stored || !isPlannedJourney(stored.plan)) {
       return null;
     }
@@ -87,7 +57,7 @@ export const popularRoutesRepository = {
   },
 
   /**
-   * Most-planned routes across every network, mirroring the native query:
+   * Most-planned routes, mirroring the native query:
    * strategy variants of one origin/destination pair collapse into a single
    * entry whose hit count is their total.
    */

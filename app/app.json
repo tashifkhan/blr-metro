@@ -60,8 +60,7 @@
           "savePhotosPermission": "Allow $(PRODUCT_NAME) to save metro maps.",
           "granularPermissions": []
         }
-      ],
-      "expo-font"
+      ]
     ],
     "extra": {
       "eas": {

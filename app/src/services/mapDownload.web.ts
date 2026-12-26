@@ -12,11 +12,10 @@ export async function saveNetworkMap({
   downloadUrl,
   extension,
   family,
-  network,
 }: SaveNetworkMapOptions): Promise<SaveNetworkMapResult> {
   const anchor = document.createElement('a');
   anchor.href = downloadUrl;
-  anchor.download = `${network}-${family}-map.${extension}`;
+  anchor.download = `namma-metro-${family}-map.${extension}`;
   anchor.rel = 'noopener';
   document.body.appendChild(anchor);
   anchor.click();

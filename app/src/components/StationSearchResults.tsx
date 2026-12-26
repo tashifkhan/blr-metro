@@ -50,7 +50,7 @@ export function StationSearchResults({ query, onOpen }: Props) {
           />
         );
         return index < STAGGER_LIMIT ? (
-          <Reveal index={index} replayOnFocus={false}>
+          <Reveal index={index}>
             {card}
           </Reveal>
         ) : (

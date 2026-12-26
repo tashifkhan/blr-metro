@@ -8,7 +8,7 @@ import {
   withDecay,
 } from 'react-native-reanimated';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
-import type { NetworkGeometry, Point } from './geometry';
+import type { MapBounds, Point } from './geometry';
 import {
   constrainViewport,
   moveViewport,
@@ -36,7 +36,6 @@ const SETTLE_DELAY = 120;
 const MIN_FLING = 250;
 const DECELERATION = 0.996;
 
-type Bounds = NetworkGeometry['bounds'];
 type Insets = { top: number; bottom: number };
 type Focus = { point: Point; span: number };
 
@@ -50,7 +49,7 @@ export interface MapFrame {
   anchor: Viewport;
 }
 
-function startingView(limits: CameraLimits, fit: Bounds | null): Viewport {
+function startingView(limits: CameraLimits, fit: MapBounds | null): Viewport {
   'worklet';
   const { width, height } = limits;
   if (!fit) return { cx: 0, cy: 0, k: width / START_SPAN };
@@ -82,7 +81,7 @@ const sameView = (a: Viewport, b: Viewport) => {
  * and Reanimated updates in the same frame, so there the anchor simply
  * follows each drawing and the inner transform stays at identity.
  */
-export function useNetworkMapCamera(size: MapSize, bounds: Bounds, fit: Bounds | null) {
+export function useNetworkMapCamera(size: MapSize, bounds: MapBounds, fit: MapBounds | null) {
   const [frame, setFrame] = useState<MapFrame>({ view: EMPTY_VIEW, anchor: EMPTY_VIEW });
   const live = useSharedValue<Viewport>(EMPTY_VIEW);
   const anchor = useSharedValue<Viewport>(EMPTY_VIEW);

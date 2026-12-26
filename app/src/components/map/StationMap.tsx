@@ -5,9 +5,8 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Touchable } from '../Touchable';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { emphasis, radius, spacing } from '../../theme';
-import { NetworkGeometryProvider } from './NetworkGeometryContext';
 import { NetworkMapCanvas } from './NetworkMapCanvas';
-import { useLiveGeometry } from './useLiveGeometry';
+import { STATION_BY_CODE } from './networkData';
 import { useAdaptedStyles } from '../../theme/useAdaptedStyles';
 
 interface Props {
@@ -35,10 +34,9 @@ export function StationMap({ code, height = 240, onOpenMap, onSelectStation, sty
   const styles = useAdaptedStyles(baseStyles);
   const theme = useTheme();
   const { fills } = useAppTheme();
-  const { geometry } = useLiveGeometry();
   const [cardWidth, setCardWidth] = useState(0);
 
-  const station = geometry.stationByCode.get(code.trim().toUpperCase());
+  const station = STATION_BY_CODE.get(code.trim().toUpperCase());
   const fit = useMemo(
     () =>
       station
@@ -62,43 +60,41 @@ export function StationMap({ code, height = 240, onOpenMap, onSelectStation, sty
   if (!station || !fit) return null;
 
   return (
-    <NetworkGeometryProvider value={geometry}>
-      <View
-        style={[styles.card, { height, backgroundColor: fills.containerLow }, style]}
-        onLayout={(e: LayoutChangeEvent) => setCardWidth(e.nativeEvent.layout.width)}
-        accessibilityLabel={`${station.name} on the network map`}
-      >
-        <NetworkMapCanvas
-          selectedCode={station.code}
-          onSelect={(picked) => {
-            if (!picked || picked === station.code || !onSelectStation) return;
-            const other = geometry.stationByCode.get(picked);
-            if (other) onSelectStation(other.code, other.name);
-          }}
-          fit={fit}
-          wheelZoom="modifier"
-          terrain={false}
-          labelObstacles={obstacles}
-        />
-        {onOpenMap ? (
-          <View style={styles.actions} pointerEvents="box-none">
-            <Touchable
-              radius={radius.pill}
-              onPress={onOpenMap}
-              accessibilityLabel="Open this station on the network map"
-              style={[styles.chip, { backgroundColor: fills.containerHigh }]}
-            >
-              <View style={styles.chipInner}>
-                <Ionicons name="expand-outline" size={16} color={theme.colors.onSurface} />
-                <Text variant="labelLarge" style={[emphasis.strong, { color: theme.colors.onSurface }]}>
-                  Open in Map
-                </Text>
-              </View>
-            </Touchable>
-          </View>
-        ) : null}
-      </View>
-    </NetworkGeometryProvider>
+    <View
+      style={[styles.card, { height, backgroundColor: fills.containerLow }, style]}
+      onLayout={(e: LayoutChangeEvent) => setCardWidth(e.nativeEvent.layout.width)}
+      accessibilityLabel={`${station.name} on the network map`}
+    >
+      <NetworkMapCanvas
+        selectedCode={station.code}
+        onSelect={(picked) => {
+          if (!picked || picked === station.code || !onSelectStation) return;
+          const other = STATION_BY_CODE.get(picked);
+          if (other) onSelectStation(other.code, other.name);
+        }}
+        fit={fit}
+        wheelZoom="modifier"
+        terrain={false}
+        labelObstacles={obstacles}
+      />
+      {onOpenMap ? (
+        <View style={styles.actions} pointerEvents="box-none">
+          <Touchable
+            radius={radius.pill}
+            onPress={onOpenMap}
+            accessibilityLabel="Open this station on the network map"
+            style={[styles.chip, { backgroundColor: fills.containerHigh }]}
+          >
+            <View style={styles.chipInner}>
+              <Ionicons name="expand-outline" size={16} color={theme.colors.onSurface} />
+              <Text variant="labelLarge" style={[emphasis.strong, { color: theme.colors.onSurface }]}>
+                Open in Map
+              </Text>
+            </View>
+          </Touchable>
+        </View>
+      ) : null}
+    </View>
   );
 }
 

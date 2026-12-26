@@ -26,7 +26,6 @@ export interface MapLine {
   code: string;
   name: string;
   color: string;
-  network: 'dmrc' | 'nmrc';
   stations: string[];
   points: { x: number; y: number }[];
 }
@@ -44,7 +43,6 @@ interface RawLine {
   code: string;
   name: string;
   color: string;
-  network: string;
   stations: string[];
 }
 
@@ -70,8 +68,6 @@ export const MAP_STATIONS: MapStation[] = data.stations.map((s) => {
     approx: Boolean(s.approx),
     x,
     y,
-    // Blue Line's two branches share a colour; a station on both is still a
-    // change of train, so membership count is the right test.
     interchange: s.lines.length > 1,
   };
 });
@@ -82,7 +78,6 @@ export const MAP_LINES: MapLine[] = data.lines.map((line) => ({
   code: line.code,
   name: line.name,
   color: line.color,
-  network: line.network === 'nmrc' ? 'nmrc' : 'dmrc',
   stations: line.stations,
   points: line.stations
     .map((code) => STATION_BY_CODE.get(code))
@@ -102,7 +97,7 @@ export const MAP_BOUNDS = MAP_STATIONS.reduce(
   { minX: Infinity, maxX: -Infinity, minY: Infinity, maxY: -Infinity },
 );
 
-/** "Red Line" to "Red", "Pink (Ext.)" to "Pink", "RMGL" stays. */
+/** "Purple Line" to "Purple". */
 export function shortLineName(line: Pick<MapLine, 'name'>): string {
-  return line.name.replace(/\s*\(Ext\.\)$/i, '').replace(/\s+Line$/i, '').trim();
+  return line.name.replace(/\s+Line$/i, '').trim();
 }
