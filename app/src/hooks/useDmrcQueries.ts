@@ -1,6 +1,6 @@
 import {
   hashKey,
-  keepPreviousData,
+  matchQuery,
   useQuery,
   useQueryClient,
   type QueryFunctionContext,
@@ -379,7 +379,12 @@ export function useJourneyPlanCachedQuery(
     // short window it had before.
     staleTime: (query) => (query.state.data?.fromCache ? 0 : 2 * 60_000),
     // Keep the last strategy's plan on screen while the other strategy loads.
-    placeholderData: keepPreviousData,
+    // Another trip's plan would put its fare under this trip's stations.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery &&
+      matchQuery({ queryKey: queryKeys.journeyPlans(fromStationCode, toStationCode) }, previousQuery)
+        ? previous
+        : undefined,
   });
 
   return withFields(query, {
