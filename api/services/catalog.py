@@ -6,6 +6,7 @@ import asyncio
 import json
 import time
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 from clients.bmrc import BmrcClient
 from core.config import settings
@@ -298,6 +299,11 @@ def read_snapshot(path=None) -> Catalog:
     return catalog
 
 
+@lru_cache(maxsize=1)
+def snapshot_size() -> int:
+    return len(read_snapshot().stations)
+
+
 @dataclass
 class CatalogCache:
     """The live station list, refreshed at most once at a time.
@@ -332,7 +338,7 @@ class CatalogCache:
                     self.current = await self._fetch()
                 self.degraded = False
                 self.fresh_until = time.monotonic() + self.ttl_seconds
-            except (UpstreamApiError, TimeoutError, KeyError, TypeError, ValueError):
+            except (UpstreamApiError, TimeoutError, AttributeError, KeyError, TypeError, ValueError):
                 if self.current is None:
                     self.current = read_snapshot()
                 self.degraded = True
@@ -344,7 +350,12 @@ class CatalogCache:
         rows = payload["results"]
         if not isinstance(rows, list) or not rows:
             raise UpstreamApiError("BMRCL station list was empty.")
-        return normalize_rows(rows, self.aliases)
+        catalog = normalize_rows(rows, self.aliases)
+        # The network only grows. A list this short is a broken feed, and it
+        # would sit at the CDN for an hour.
+        if len(catalog.stations) * 2 < snapshot_size():
+            raise UpstreamApiError("BMRCL station list was incomplete.")
+        return catalog
 
 
 def search_stations(catalog: Catalog, query: str) -> list[Station]:

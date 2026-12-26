@@ -2,6 +2,9 @@
 
 Vercel's Python builder can run each request on its own event loop, and an
 asyncio.Lock that has been waited on belongs to the loop it was waited on.
+
+Two loops running at once would each fetch. That costs a request and nothing
+else, since both store the same kind of answer.
 """
 
 import asyncio
