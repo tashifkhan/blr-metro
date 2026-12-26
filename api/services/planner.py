@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import time
 from collections import OrderedDict
 from dataclasses import dataclass, field
@@ -34,15 +35,19 @@ class FareQuote:
 
 def _price(raw: dict, key: str) -> float:
     try:
-        return float(raw[key])
+        price = float(raw[key])
     except (KeyError, TypeError, ValueError):
-        raise UpstreamApiError("BMRCL fare response omitted a price.") from None
+        price = math.nan
+    # float() accepts "NaN", which would reach the caller as a null price.
+    if not math.isfinite(price) or price < 0:
+        raise UpstreamApiError("BMRCL fare response omitted a price.")
+    return price
 
 
 def _spaces(raw: dict, key: str) -> int | None:
     try:
         return int(raw[key])
-    except (KeyError, TypeError, ValueError):
+    except (KeyError, TypeError, ValueError, OverflowError):
         return None
 
 

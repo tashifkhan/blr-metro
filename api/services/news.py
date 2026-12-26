@@ -48,7 +48,7 @@ def _item(row: dict) -> NewsItem | None:
 
 
 async def list_news(client: BmrcClient) -> tuple[list[NewsItem], bool]:
-    """The notices, and whether both feeds could be read."""
+    """The notices, and whether every one in both feeds could be read."""
 
     complete = True
     latest, marquee = await asyncio.gather(
@@ -64,6 +64,7 @@ async def list_news(client: BmrcClient) -> tuple[list[NewsItem], bool]:
         for row in rows:
             item = _item(row)
             if item is None:
+                complete = False
                 continue
             existing = merged.get(item.id)
             if existing is None:
