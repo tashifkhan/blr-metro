@@ -2,7 +2,7 @@ import { useHaptics } from '../hooks/useHaptics';
 import { useState } from 'react';
 import { FlatList, Modal, Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../icons/Ionicons';
 import { Text, useTheme } from 'react-native-paper';
 import { StationCard } from './StationCard';
 import { StationListSkeleton } from './StationListSkeleton';

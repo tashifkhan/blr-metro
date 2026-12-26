@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { useTheme } from 'react-native-paper';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../icons/Ionicons';
 import { useAppTheme } from '../theme/ThemeContext';
 import { StateLayout } from './loading/StateLayout';
 import { useAdaptedStyles } from '../theme/useAdaptedStyles';

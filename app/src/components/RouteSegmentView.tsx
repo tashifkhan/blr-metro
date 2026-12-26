@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../icons/Ionicons';
 import { Touchable } from './Touchable';
 import type { PlannedLeg, PlannedStop } from '../types';
 import { useAppTheme } from '../theme/ThemeContext';

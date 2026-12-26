@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../../icons/Ionicons';
 import { BrandMark } from '../BrandMark';
 import { TabIcon, type TabIconName } from '../icons/TabIcons';
 import { Text, useTheme } from 'react-native-paper';

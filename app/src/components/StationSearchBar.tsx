@@ -1,7 +1,7 @@
 import { forwardRef } from 'react';
 import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import { useTheme } from 'react-native-paper';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../icons/Ionicons';
 import { Touchable } from './Touchable';
 import { useAppTheme } from '../theme/ThemeContext';
 import { radius, spacing } from '../theme';

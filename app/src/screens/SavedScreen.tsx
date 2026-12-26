@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../icons/Ionicons';
 import { Text, useTheme } from 'react-native-paper';
 import { useSaved } from '../saved/SavedContext';
 import { SUGGESTED_PLACES, cleanLabel } from '../saved/model';

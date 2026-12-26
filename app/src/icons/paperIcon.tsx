@@ -1,5 +1,5 @@
 import { Platform, StyleSheet } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from './Ionicons';
 import type { ComponentProps } from 'react';
 
 /**

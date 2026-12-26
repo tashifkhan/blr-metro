@@ -2,7 +2,7 @@ import { useHaptics } from '../hooks/useHaptics';
 import { memo, useCallback } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../icons/Ionicons';
 import Animated, { LinearTransition } from 'react-native-reanimated';
 import { Touchable } from './Touchable';
 import { useAppTheme } from '../theme/ThemeContext';

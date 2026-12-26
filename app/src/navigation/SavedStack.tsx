@@ -2,8 +2,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useStackScreenOptions } from './useStackScreenOptions';
 
 import { SavedScreen } from '../screens/SavedScreen';
-import { JourneyResultsScreen } from '../screens/JourneyResultsScreen';
-import { StationDetailScreen } from '../screens/StationDetailScreen';
+import { getJourneyResults, getStationDetail } from '../screens/deferred';
 import type { SavedStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<SavedStackParamList>();
@@ -13,10 +12,10 @@ export function SavedStack() {
   return (
     <Stack.Navigator screenOptions={screenOptions}>
       <Stack.Screen name="Saved" component={SavedScreen} options={{ title: 'Saved' }} />
-      <Stack.Screen name="JourneyResults" component={JourneyResultsScreen} options={{ title: '' }} />
+      <Stack.Screen name="JourneyResults" getComponent={getJourneyResults} options={{ title: '' }} />
       <Stack.Screen
         name="StationDetail"
-        component={StationDetailScreen}
+        getComponent={getStationDetail}
         options={({ route }) => ({ title: route.params.stationName })}
       />
     </Stack.Navigator>
