@@ -10,18 +10,32 @@
  * fare or a stale alert is worse than an error.
  */
 
-const CACHE = 'namma-metro-v2';
+const CACHE = 'namma-metro-v1';
 // The app with no page content in it, so an offline deep link doesn't flash
 // the text of the home page first.
 const SHELL = '/app.html';
+// Where the shell was kept before it had a file of its own.
+const OLD_SHELL = '/';
+
+/**
+ * Store the shell together with the scripts it loads, scripts first. A shell
+ * whose bundle isn't stored opens to a blank page offline, so if anything here
+ * fails the previous shell and its bundle stay in use.
+ */
+async function storeShell() {
+  const response = await fetch(new Request(SHELL, { cache: 'reload' }));
+  if (!response.ok) return;
+  const html = await response.clone().text();
+  const cache = await caches.open(CACHE);
+  const files = Array.from(html.matchAll(/(?:src|href)="(\/_expo\/static\/[^"]+)"/g), (match) => match[1]);
+  await Promise.all(files.map(async (file) => (await cache.match(file)) || cache.add(file)));
+  await cache.put(SHELL, response);
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches
-      .open(CACHE)
-      // A fresh copy of the shell, so the first offline load has something to
-      // start from. Failing here must not fail the install.
-      .then((cache) => cache.add(new Request(SHELL, { cache: 'reload' })))
+    storeShell()
+      // Failing here must not fail the install.
       .catch(() => {})
       .then(() => self.skipWaiting()),
   );
@@ -62,7 +76,7 @@ async function cacheFirst(request) {
   return response;
 }
 
-async function networkFirst(request, fallback) {
+async function networkFirst(request, isPage) {
   try {
     const response = await fetch(request);
     if (response.ok) {
@@ -73,8 +87,8 @@ async function networkFirst(request, fallback) {
   } catch (error) {
     const cached = await caches.match(request);
     if (cached) return cached;
-    if (fallback) {
-      const shell = await caches.match(fallback);
+    if (isPage) {
+      const shell = (await caches.match(SHELL)) || (await caches.match(OLD_SHELL));
       if (shell) return shell;
     }
     throw error;
@@ -102,6 +116,6 @@ self.addEventListener('fetch', (event) => {
   // Every other path is a client-side route. Each page carries the same app,
   // so offline the shell already here can answer any of them.
   if (request.mode === 'navigate') {
-    event.respondWith(networkFirst(request, SHELL));
+    event.respondWith(networkFirst(request, true));
   }
 });

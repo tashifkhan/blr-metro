@@ -57,6 +57,7 @@ test('each page has one title, description and canonical, and no two share them'
   const seen = { title: new Set(), description: new Set() };
   for (const [name, html] of files) {
     if (!name.endsWith('.html') || name === 'app.html' || name === '404.html') continue;
+    if (/\/[a-z]/.test(name)) continue; // lower-case copies, checked below
     const title = tag(html, /<title>([^<]+)<\/title>/g);
     const description = tag(html, /<meta name="description" content="([^"]+)"/g);
     const canonical = tag(html, /<link rel="canonical" href="([^"]+)"/g);
@@ -93,10 +94,24 @@ test('app-only screens work and stay out of search', () => {
 });
 
 test('unknown paths are a 404 that still carries the app', () => {
-  for (const path of ['/nope', '/station/NOPE', '/lines/XX', '/wp-login.php']) {
+  const paths = [
+    '/nope', '/station/NOPE', '/lines/XX', '/wp-login.php', '/journey', '/journey/WHTM', '/journey/WHTM/KGWA/x',
+    '/saved/anything', '/settings/nonsense', '/search/KGWA', '/map/station',
+  ];
+  for (const path of paths) {
     assert.deepEqual(resolve(path), { file: '404.html', status: 404 }, path);
   }
   assert.ok(files.get('404.html').includes('<div id="root"></div>'));
+});
+
+test('codes in lower case open the same page and point at the upper-case one', () => {
+  for (const [path, canonical] of [['/station/kgwa', '/station/KGWA'], ['/lines/pl', '/lines/PL']]) {
+    const { file, status } = resolve(path);
+    assert.equal(status, 200, path);
+    assert.ok(files.get(file).includes(`rel="canonical" href="https://blr-metro.tashif.codes${canonical}"`), path);
+  }
+  const head = titles.headForRoute('StationDetail', { stationCode: 'kgwa' }, network.stations, network.lines);
+  assert.equal(head.path, '/station/KGWA');
 });
 
 test('the API and its docs still reach Python', () => {

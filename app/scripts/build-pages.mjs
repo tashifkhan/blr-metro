@@ -7,7 +7,7 @@
  *   index.html          /
  *   map.html, ...       /map, /lines, /notifications, /about
  *   lines/PL.html       /lines/PL
- *   station/KGWA.html   /station/KGWA
+ *   station/KGWA.html   /station/KGWA, and a copy for /station/kgwa
  *   app.html            screens that aren't worth indexing, and offline
  *   404.html            anything else
  *
@@ -257,6 +257,11 @@ export function sitemap(pages) {
 export function buildFiles(template, network, rows) {
   const pages = describePages(network, kannadaNames(rows));
   const files = new Map(pages.map((page) => [page.file, renderPage(template, page)]));
+  // The API takes codes in either case, so links in lower case are out there.
+  // Vercel's paths are case-sensitive. The copy names the upper-case address.
+  for (const [file, html] of [...files]) {
+    if (/^(lines|station)\//.test(file)) files.set(file.toLowerCase(), html);
+  }
   files.set('app.html', renderPage(template, { title: SITE_NAME, path: null }));
   files.set('404.html', renderPage(template, { title: `Page not found | ${SITE_NAME}`, path: null }));
   files.set('sitemap.xml', sitemap(pages));

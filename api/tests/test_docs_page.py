@@ -4,17 +4,11 @@ import json
 import re
 
 import pytest
-from fastapi.testclient import TestClient
 
 import main
 from routes.home import ENDPOINTS, landing_html
 from services.catalog import read_snapshot
-
-
-@pytest.fixture(scope="module")
-def client():
-    with TestClient(main.app) as test_client:
-        yield test_client
+from tests.fakes import cdn_seconds
 
 
 def one(pattern: str) -> str:
@@ -53,11 +47,14 @@ def test_line_codes_and_counts_come_from_the_station_list():
 
 
 @pytest.mark.parametrize("item", ENDPOINTS, ids=lambda item: item.path)
-def test_stated_cache_times_match_the_headers(item):
-    import core.cdn as cdn
-
-    stated = {"15 minutes": cdn.FARE, "1 hour": cdn.CATALOG, "5 minutes": cdn.NEWS, "1 day": cdn.MAP_LIST}
-    seconds = {"15 minutes": 900, "1 hour": 3600, "5 minutes": 300, "1 day": 86400}
+def test_stated_cache_times_match_what_the_example_returns(client, item):
+    response = client.get(item.example)
+    assert response.status_code == 200
+    header = response.headers.get("cache-control", "")
     if item.cached == "not cached":
+        assert "s-maxage" not in header
         return
-    assert f"s-maxage={seconds[item.cached]}" in stated[item.cached]
+    count, unit = item.cached.split()
+    stated = int(count) * {"minute": 60, "hour": 3600, "day": 86400}[unit.rstrip("s")]
+    # A fare's time starts when it's fetched, so a second may have passed.
+    assert stated - 5 <= cdn_seconds(response) <= stated

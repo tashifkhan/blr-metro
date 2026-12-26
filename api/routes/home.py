@@ -299,6 +299,7 @@ def landing_html() -> str:
     <h2 id="fresh">How fresh the data is</h2>
     <p>Fares and notices come from BMRCL's public site. Station lists do too, with a saved copy for when it's down.
     Routes are worked out here from the order of stations. Travel times and first or last trains aren't available, because BMRCL doesn't publish them there.</p>
+    <p>While BMRCL's station list can't be read, station and route answers are cached for one minute instead.</p>
     <table>
       <tr><th scope="col">Endpoint</th><th scope="col">Cached for</th></tr>
 {lifetimes}
