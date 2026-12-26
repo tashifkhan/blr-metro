@@ -6,6 +6,7 @@ import { StationCard } from './StationCard';
 import { StationListSkeleton } from './StationListSkeleton';
 import { Reveal } from './Reveal';
 import { EmptyState } from './EmptyState';
+import { ErrorState } from './ErrorState';
 import { spacing, emphasis } from '../theme';
 import type { StationSearchResult } from '../types';
 
@@ -20,7 +21,7 @@ interface Props {
 /** Namma Metro station matches for a query. */
 export function StationSearchResults({ query, onOpen }: Props) {
   const theme = useTheme();
-  const { data, isLoading } = useStationSearchQuery(query);
+  const { data, isLoading, failed, refetch } = useStationSearchQuery(query);
   const count = data.length;
   const trimmed = query.trim();
 
@@ -31,6 +32,7 @@ export function StationSearchResults({ query, onOpen }: Props) {
   }, []);
 
   if (isLoading) return <StationListSkeleton />;
+  if (failed) return <ErrorState message="Could not load stations" onRetry={refetch} />;
 
   return (
     <FlatList

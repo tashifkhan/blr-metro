@@ -347,14 +347,15 @@ export function useNotificationsQuery() {
 
 export function useStationSearchQuery(query: string) {
   const normalizedQuery = query.trim();
-  const { data: stations = NO_STATIONS, isLoading } = useStationsQuery();
+  const { data: stations = NO_STATIONS, isLoading, isError, refetch } = useStationsQuery();
 
   const data = useMemo(
     () => (normalizedQuery ? filterStations(indexStations(stations), normalizedQuery) : stations),
     [stations, normalizedQuery],
   );
 
-  return { data, isLoading };
+  /** `failed` means there is no list to search, which is not the same as no match. */
+  return { data, isLoading, failed: isError && stations.length === 0, refetch };
 }
 
 export function useJourneyPlanCachedQuery(
