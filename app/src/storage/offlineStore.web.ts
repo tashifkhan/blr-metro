@@ -26,10 +26,9 @@ export const offlineStore = {
     return stored;
   },
 
-  async put<T>(key: string, payload: T): Promise<number> {
-    const document: OfflineDocument<T> = { payload, savedAt: Date.now() };
+  async put<T>(key: string, payload: T, savedAt: number): Promise<void> {
+    const document: OfflineDocument<T> = { payload, savedAt };
     memory.set(key, document);
     writeJson(`dmrc:offline:${key}`, document);
-    return document.savedAt;
   },
 };

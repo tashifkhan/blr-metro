@@ -39,12 +39,9 @@ async function readThrough<T>(
 ): Promise<Cached<T>> {
   try {
     const data = await load();
-    let savedAt = Date.now();
-    try {
-      savedAt = await offlineStore.put(key, data);
-    } catch {
-      // A failed cache write must not turn a good response into an error.
-    }
+    const savedAt = Date.now();
+    // Show the answer now. A slow or failed write must not hold it up.
+    offlineStore.put(key, data, savedAt).catch(() => undefined);
     return { data, savedAt, fromCache: false };
   } catch (error) {
     // A failed refresh must not replace a live copy with the stored one: that
