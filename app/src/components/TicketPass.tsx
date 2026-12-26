@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../icons/Ionicons';
 import { rgba } from '../theme/colorMath';
 import { emphasis, spacing, tabular } from '../theme';
 import { useAdaptedStyles } from '../theme/useAdaptedStyles';

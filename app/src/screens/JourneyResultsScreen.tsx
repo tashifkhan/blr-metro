@@ -4,7 +4,7 @@ import { AccessibilityInfo, Animated, PanResponder, Platform, ScrollView, Share,
 import { useRoute, useNavigation, useIsFocused } from '@react-navigation/native';
 import type { NavigationProp, RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../icons/Ionicons';
 import { Appbar, Text, useTheme } from 'react-native-paper';
 import {
   useJourneyPlanCachedQuery,

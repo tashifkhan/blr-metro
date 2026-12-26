@@ -12,7 +12,7 @@ import {
 import { useNavigation, useRoute, type NavigationProp, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../icons/Ionicons';
 import { Text, useTheme } from 'react-native-paper';
 import { useStationSearchQuery } from '../hooks';
 import { useHaptics } from '../hooks/useHaptics';

@@ -3,7 +3,7 @@ import { FlatList, StyleSheet, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../icons/Ionicons';
 import { Text, useTheme } from 'react-native-paper';
 import { useMetroLinesQuery, useStationSearchQuery, useStationsByLineQuery } from '../hooks';
 import { LoadingState } from '../components/LoadingState';

@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../icons/Ionicons';
 import { Touchable } from './Touchable';
 import { shortLineName } from './StationLineChip';
 import { useAppTheme } from '../theme/ThemeContext';

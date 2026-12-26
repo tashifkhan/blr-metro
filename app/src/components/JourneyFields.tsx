@@ -1,7 +1,7 @@
 import { useCallback, useRef } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import Ionicons from '../icons/Ionicons';
 import { Touchable } from './Touchable';
 import { useAppTheme } from '../theme/ThemeContext';
 import { spacing, shape, emphasis, overline } from '../theme';
