@@ -13,6 +13,7 @@
         "buildType": "apk",
         "gradleCommand": ":app:assembleRelease"
       },
+      "channel": "production",
       "autoIncrement": true
     }
   }
