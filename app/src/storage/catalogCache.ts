@@ -19,8 +19,9 @@ import type {
  */
 export interface Cached<T> {
   data: T;
+  /** When the network gave this answer. */
   savedAt: number;
-  /** True when this answer came from storage because the network failed. */
+  /** True when the network failed and this is an earlier answer. */
   fromCache: boolean;
 }
 
@@ -32,6 +33,19 @@ export function catalogStaleTime<T>(query: Query<Cached<T>, Error, Cached<T>>): 
   return query.state.data?.fromCache ? 0 : 5 * 60_000;
 }
 
+/**
+ * What to show after a refresh failed: the newer of the answer on screen and
+ * the one in storage, marked as a saved copy from when it was fetched. The one
+ * on screen can be newer when its copy couldn't be written.
+ */
+export function savedCopy<T>(
+  shown: Cached<T> | undefined,
+  stored: { data: T; savedAt: number } | null,
+): Cached<T> | null {
+  const newest = shown && (!stored || shown.savedAt >= stored.savedAt) ? shown : stored;
+  return newest && { data: newest.data, savedAt: newest.savedAt, fromCache: true };
+}
+
 async function readThrough<T>(
   key: string,
   load: () => Promise<T>,
@@ -39,28 +53,14 @@ async function readThrough<T>(
 ): Promise<Cached<T>> {
   try {
     const data = await load();
-    let savedAt = Date.now();
-    try {
-      savedAt = await offlineStore.put(key, data);
-    } catch {
-      // A failed cache write must not turn a good response into an error.
-    }
+    const savedAt = Date.now();
+    // Show the answer now. A slow or failed write must not hold it up.
+    offlineStore.put(key, data, savedAt).catch(() => undefined);
     return { data, savedAt, fromCache: false };
   } catch (error) {
-    // A failed refresh must not replace a live copy with the stored one: that
-    // would stamp the screen as offline while the newer data is still in
-    // memory. The stored document only stands in when there is nothing else.
-    if (shown && !shown.fromCache) return shown;
-
-    let stored: { payload: T; savedAt: number } | null = null;
-    try {
-      stored = await offlineStore.get<T>(key);
-    } catch {
-      stored = null;
-    }
-    if (stored) {
-      return { data: stored.payload, savedAt: stored.savedAt, fromCache: true };
-    }
+    const stored = await offlineStore.get<T>(key).catch(() => null);
+    const copy = savedCopy(shown, stored && { data: stored.payload, savedAt: stored.savedAt });
+    if (copy) return copy;
     throw error;
   }
 }

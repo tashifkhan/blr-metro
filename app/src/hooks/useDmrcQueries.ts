@@ -1,6 +1,6 @@
 import {
   hashKey,
-  keepPreviousData,
+  matchQuery,
   useQuery,
   useQueryClient,
   type QueryFunctionContext,
@@ -15,10 +15,23 @@ import { queryKeys } from './queryKeys';
 const NON_ALPHANUMERIC_REGEX = /[^A-Z0-9]/g;
 
 /**
+ * A query result with some fields replaced.
+ *
+ * React Query notes which fields a screen reads and renders it again only when
+ * one of those changes. Spreading the result reads all of them, so screens
+ * rendered each time any fetch started or finished. Inheriting from the result
+ * leaves each read to the screen.
+ */
+function withFields<Q extends object, F extends object>(query: Q, fields: F): Omit<Q, keyof F> & F {
+  return Object.create(query, Object.getOwnPropertyDescriptors(fields));
+}
+
+/**
  * Run a catalog query and hand screens the payload, not the cache envelope.
  *
- * `isOfflineCopy` is true only when the payload was served from storage
- * because the network failed. Screens use it to say the copy may be old.
+ * `isOfflineCopy` is true when the network failed and the payload is an
+ * earlier answer, from storage or still in memory. Screens use it to say the
+ * copy may be old.
  */
 export function useCachedQuery<T>(
   options: Omit<Parameters<typeof useQuery<Cached<T>>>[0], 'queryFn'> & {
@@ -36,6 +49,7 @@ export function useCachedQuery<T>(
   // is first created, which is before this read resolves. Set the data once
   // it arrives, but never over a response that landed in the meantime.
   useEffect(() => {
+    if (client.getQueryData(queryKey) !== undefined) return;
     let cancelled = false;
     void readCache().then((stored) => {
       if (cancelled || !stored) return;
@@ -58,11 +72,10 @@ export function useCachedQuery<T>(
     staleTime: catalogStaleTime,
   });
 
-  return {
-    ...query,
+  return withFields(query, {
     data: query.data?.data,
     isOfflineCopy: query.data?.fromCache === true,
-  };
+  });
 }
 
 function normalizeForFuzzyMatch(value: string): string {
@@ -234,10 +247,16 @@ interface IndexedStation {
 
 /**
  * Uppercasing and splitting a name is most of the cost of a keystroke, and
- * the catalog does not change while someone is typing. Done once per catalog.
+ * the catalog does not change while someone is typing. Done once per catalog,
+ * and shared by every search field.
  */
+const indexes = new WeakMap<StationSearchResult[], IndexedStation[]>();
+const NO_STATIONS: StationSearchResult[] = [];
+
 function indexStations(stations: StationSearchResult[]): IndexedStation[] {
-  return stations.map((station) => {
+  const existing = indexes.get(stations);
+  if (existing) return existing;
+  const index = stations.map((station) => {
     const name = station.station_name.toUpperCase();
     const code = station.station_code.toUpperCase();
     return {
@@ -252,6 +271,8 @@ function indexStations(stations: StationSearchResult[]): IndexedStation[] {
         .filter((token) => token.length > 0),
     };
   });
+  indexes.set(stations, index);
+  return index;
 }
 
 function scoreIndexed(entry: IndexedStation, query: string): number | null {
@@ -266,10 +287,7 @@ function scoreIndexed(entry: IndexedStation, query: string): number | null {
 }
 
 function filterStations(index: IndexedStation[], query: string): StationSearchResult[] {
-  const normalizedQuery = query.trim().toUpperCase();
-  if (!normalizedQuery) {
-    return index.map((entry) => entry.station);
-  }
+  const normalizedQuery = query.toUpperCase();
 
   return index
     .map((entry) => ({
@@ -287,8 +305,8 @@ function filterStations(index: IndexedStation[], query: string): StationSearchRe
     .map((entry) => entry.station);
 }
 
-/** The station list, painted from storage first. The app searches it locally. */
-function useAllStationsQuery() {
+/** Every station, painted from storage first. */
+export function useStationsQuery() {
   const { dmrcService } = useDI();
 
   const cachedStationsQuery = useQuery({
@@ -329,22 +347,15 @@ export function useNotificationsQuery() {
 
 export function useStationSearchQuery(query: string) {
   const normalizedQuery = query.trim();
-  const allStationsQuery = useAllStationsQuery();
+  const { data: stations = NO_STATIONS, isLoading, isError, refetch } = useStationsQuery();
 
-  const index = useMemo(
-    () => indexStations(allStationsQuery.data ?? []),
-    [allStationsQuery.data],
+  const data = useMemo(
+    () => (normalizedQuery ? filterStations(indexStations(stations), normalizedQuery) : stations),
+    [stations, normalizedQuery],
   );
 
-  const filteredResults = useMemo(
-    () => filterStations(index, normalizedQuery),
-    [index, normalizedQuery],
-  );
-
-  return {
-    ...allStationsQuery,
-    data: filteredResults,
-  };
+  /** `failed` means there is no list to search, which is not the same as no match. */
+  return { data, isLoading, failed: isError && stations.length === 0, refetch };
 }
 
 export function useJourneyPlanCachedQuery(
@@ -359,6 +370,8 @@ export function useJourneyPlanCachedQuery(
       dmrcService.planJourneyWithLocalCache(
         { fromStationCode, toStationCode, strategy },
         context.client.getQueryData(context.queryKey),
+        // Keep the Frequent list on Plan up to date.
+        () => void context.client.invalidateQueries({ queryKey: queryKeys.popularRoutesAll() }),
       ),
     enabled: fromStationCode.length > 1 && toStationCode.length > 1,
     // A stored plan is shown because the network failed, so it stays stale
@@ -366,15 +379,19 @@ export function useJourneyPlanCachedQuery(
     // short window it had before.
     staleTime: (query) => (query.state.data?.fromCache ? 0 : 2 * 60_000),
     // Keep the last strategy's plan on screen while the other strategy loads.
-    placeholderData: keepPreviousData,
+    // Another trip's plan would put its fare under this trip's stations.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery &&
+      matchQuery({ queryKey: queryKeys.journeyPlans(fromStationCode, toStationCode) }, previousQuery)
+        ? previous
+        : undefined,
   });
 
-  return {
-    ...query,
+  return withFields(query, {
     data: query.data?.data,
-    /** Set when this plan was read from storage rather than planned just now. */
+    /** Set when this is an earlier plan, because planning it again failed. */
     savedAt: query.data?.fromCache ? query.data.savedAt : null,
-  };
+  });
 }
 
 export function usePopularRoutesQuery(limit = 5) {

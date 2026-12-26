@@ -1,11 +1,11 @@
-import { useLayoutEffect, useMemo } from 'react';
+import { memo, useCallback, useLayoutEffect, useMemo } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
 import Ionicons from '../icons/Ionicons';
 import { Text, useTheme } from 'react-native-paper';
-import { useMetroLinesQuery, useStationSearchQuery, useStationsByLineQuery } from '../hooks';
+import { useMetroLinesQuery, useStationsQuery, useStationsByLineQuery } from '../hooks';
 import { LoadingState } from '../components/LoadingState';
 import { OfflineNote } from '../components/OfflineNote';
 import { ErrorState } from '../components/ErrorState';
@@ -29,7 +29,9 @@ const ROW_PAD_TOP = 14;
 /** Vertical centre of the marker, measured from the top of a row. */
 const MARKER_CENTRE = ROW_PAD_TOP + MARKER / 2;
 
-function StationRow({
+const NO_LINES: StationLineBadge[] = [];
+
+const StationRow = memo(function StationRow({
   station,
   lineColor,
   others,
@@ -42,7 +44,7 @@ function StationRow({
   others: StationLineBadge[];
   isFirst: boolean;
   isLast: boolean;
-  onPress: () => void;
+  onPress: (station: StationByLineItem) => void;
 }) {
   const styles = useAdaptedStyles(baseStyles);
   const theme = useTheme();
@@ -62,7 +64,7 @@ function StationRow({
     >
       <Touchable
         radius={shape.md}
-        onPress={onPress}
+        onPress={() => onPress(station)}
         accessibilityLabel={`${name}${isTerminus ? ', terminus' : ''}${
           showInterchange
             ? `, change for ${others.map((line) => shortLineName(line.line_name)).join(', ') || 'another line'}`
@@ -143,7 +145,7 @@ function StationRow({
       </Touchable>
     </View>
   );
-}
+});
 
 export function LineStationsScreen() {
   const styles = useAdaptedStyles(baseStyles);
@@ -155,7 +157,7 @@ export function LineStationsScreen() {
   const { lineCode } = route.params;
   const { data, isLoading, isError, isOfflineCopy, refetch } = useStationsByLineQuery(lineCode);
   const { data: lines } = useMetroLinesQuery();
-  const { data: allStations } = useStationSearchQuery('');
+  const { data: allStations } = useStationsQuery();
 
   const line = useMemo(
     () => (lines ?? []).find((item) => item.line_code === lineCode),
@@ -182,6 +184,15 @@ export function LineStationsScreen() {
     }
     return map;
   }, [allStations, lineCode]);
+
+  const openStation = useCallback(
+    (station: StationByLineItem) =>
+      navigation.navigate('StationDetail', {
+        stationCode: station.station_code,
+        stationName: stationName(station.station_name),
+      }),
+    [navigation],
+  );
 
   if (isLoading) return <LoadingState message="Loading stations..." />;
   if (isError && !data) return <ErrorState message="Could not load stations" onRetry={refetch} />;
@@ -253,15 +264,10 @@ export function LineStationsScreen() {
         <StationRow
           station={item}
           lineColor={lineColor}
-          others={othersByCode.get(item.station_code.trim().toUpperCase()) ?? []}
+          others={othersByCode.get(item.station_code.trim().toUpperCase()) ?? NO_LINES}
           isFirst={index === 0}
           isLast={index === total - 1}
-          onPress={() =>
-            navigation.navigate('StationDetail', {
-              stationCode: item.station_code,
-              stationName: stationName(item.station_name),
-            })
-          }
+          onPress={openStation}
         />
       )}
     />

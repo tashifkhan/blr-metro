@@ -1,5 +1,5 @@
 import type { ApiClient } from '../api/client';
-import { catalogCache, type Cached } from '../storage/catalogCache';
+import { catalogCache, savedCopy, type Cached } from '../storage/catalogCache';
 import { popularRoutesRepository } from '../storage/popularRoutesRepository';
 import { stationSearchCacheRepository } from '../storage/stationSearchCacheRepository';
 import type {
@@ -53,16 +53,13 @@ export class DmrcService {
   }
 
   async getStations(): Promise<StationSearchResult[]> {
-    const cachedStations = await stationSearchCacheRepository.getStations();
-
     try {
       const stations = await bmrcApi.getStations(this.apiClient);
-      await stationSearchCacheRepository.saveStations(stations);
+      stationSearchCacheRepository.saveStations(stations).catch(() => undefined);
       return stations;
     } catch (error) {
-      if (cachedStations) {
-        return cachedStations;
-      }
+      const cached = await stationSearchCacheRepository.getStations();
+      if (cached) return cached;
       throw error;
     }
   }
@@ -73,7 +70,8 @@ export class DmrcService {
    */
   async planJourneyWithLocalCache(
     { fromStationCode, toStationCode, strategy }: PlanJourneyRequest,
-    shown?: Cached<PlannedJourney>,
+    shown: Cached<PlannedJourney> | undefined,
+    onSaved: () => void,
   ): Promise<Cached<PlannedJourney>> {
     try {
       const plan = await bmrcApi.planJourney(
@@ -83,26 +81,17 @@ export class DmrcService {
         strategy,
       );
       const savedAt = Date.now();
-      await popularRoutesRepository.savePlannedJourney(
-        fromStationCode,
-        toStationCode,
-        strategy,
-        plan,
-      );
+      popularRoutesRepository
+        .savePlannedJourney(fromStationCode, toStationCode, strategy, plan)
+        .then(onSaved)
+        .catch(() => undefined);
       return { data: plan, savedAt, fromCache: false };
     } catch (error) {
-      // Keep the plan already on screen rather than swapping in an older
-      // stored one and calling it offline.
-      if (shown && !shown.fromCache) return shown;
-
-      const cached = await popularRoutesRepository.getPlannedJourney(
-        fromStationCode,
-        toStationCode,
-        strategy,
-      );
-      if (cached) {
-        return { data: cached.plan, savedAt: cached.savedAt, fromCache: true };
-      }
+      const stored = await popularRoutesRepository
+        .getPlannedJourney(fromStationCode, toStationCode, strategy)
+        .catch(() => null);
+      const copy = savedCopy(shown, stored && { data: stored.plan, savedAt: stored.savedAt });
+      if (copy) return copy;
       throw error;
     }
   }

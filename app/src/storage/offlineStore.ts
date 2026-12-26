@@ -48,8 +48,8 @@ export const offlineStore = {
     }
   },
 
-  async put<T>(key: string, payload: T): Promise<number> {
-    const document: OfflineDocument<T> = { payload, savedAt: Date.now() };
+  async put<T>(key: string, payload: T, savedAt: number): Promise<void> {
+    const document: OfflineDocument<T> = { payload, savedAt };
     memory.set(key, document);
     const db = await getDb();
     await db.runAsync(
@@ -63,6 +63,5 @@ export const offlineStore = {
       `,
       [key, JSON.stringify(document.payload), document.savedAt],
     );
-    return document.savedAt;
   },
 };
