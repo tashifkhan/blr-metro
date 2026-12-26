@@ -192,16 +192,24 @@ def test_a_fare_gets_fifteen_minutes_in_total(client, upstream):
     assert client.get(PLAN).headers["cache-control"] == "no-store"
 
 
-def test_a_fare_with_a_missing_price_is_not_kept(client, upstream):
-    upstream.fare = {"TValue": 70}
+@pytest.mark.parametrize(
+    "broken",
+    [{"TValue": 70}, {**FARE_ROW, "TValue": "NaN"}, {**FARE_ROW, "GTValue": "Infinity"}, {**FARE_ROW, "CSCValue": -1}],
+    ids=["missing", "nan", "infinite", "negative"],
+)
+def test_a_fare_with_an_unusable_price_is_not_kept(client, upstream, broken):
+    upstream.fare = broken
     assert client.get(PLAN).status_code == 502
     upstream.fare = FARE_ROW
     assert client.get(PLAN).status_code == 200
     assert upstream.fare_calls == 2
 
 
-def test_notices_are_not_cached_when_a_feed_is_unreadable(client, upstream):
-    upstream.news = {"results": None}
+@pytest.mark.parametrize(
+    "feed", [{"results": None}, {"results": [{"NewsDescriptionEng": "Closure"}]}], ids=["no list", "no id"]
+)
+def test_notices_are_not_cached_when_one_is_unreadable(client, upstream, feed):
+    upstream.news = feed
     response = client.get("/api/v1/news")
     assert (response.status_code, response.json()) == (200, [])
     assert response.headers["cache-control"] == "no-store"
@@ -218,3 +226,19 @@ def test_errors_are_not_cached(client, path):
     response = client.get(path)
     assert response.status_code in (400, 404)
     assert "cache-control" not in response.headers
+
+
+def test_a_trip_planned_on_an_old_list_stays_short_if_the_list_recovers(client, upstream):
+    upstream.fail = True
+    answer = upstream.post_json
+
+    async def recover_first(path, body):
+        upstream.fail = False
+        main.catalog_cache.fresh_until = 0
+        await main.catalog_cache.get()
+        return await answer(path, body)
+
+    upstream.post_json = recover_first
+    response = client.get(PLAN)
+    assert not main.catalog_cache.degraded
+    assert cdn_seconds(response) <= 60
