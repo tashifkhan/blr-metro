@@ -232,9 +232,9 @@ test('hashed bundles come from the cache, navigations from the network', async (
 
 test('an offline navigation falls back to the cached shell', async () => {
   const worker = loadWorker();
-  worker.stored.set('/', { from: 'shell' });
+  worker.stored.set('/app.html', { from: 'shell' });
 
-  // Every client-side route is served by the same page, so the cached shell
+  // Every page carries the same app, so the cached shell
   // can answer a deep link that was never opened online.
   const answer = await offlineNavigate(worker, `${worker.origin}/lines/RED`);
   assert.equal(answer.from, 'shell');

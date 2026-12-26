@@ -10,8 +10,10 @@
  * fare or a stale alert is worse than an error.
  */
 
-const CACHE = 'namma-metro-v1';
-const SHELL = '/';
+const CACHE = 'namma-metro-v2';
+// The app with no page content in it, so an offline deep link doesn't flash
+// the text of the home page first.
+const SHELL = '/app.html';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -97,8 +99,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Every other path is a client-side route, and the server answers all of
-  // them with the same shell. Offline, the copy already here answers instead.
+  // Every other path is a client-side route. Each page carries the same app,
+  // so offline the shell already here can answer any of them.
   if (request.mode === 'navigate') {
     event.respondWith(networkFirst(request, SHELL));
   }
