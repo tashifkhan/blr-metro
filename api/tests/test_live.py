@@ -17,7 +17,7 @@ async def test_whitefield_to_cubbon_park_shape():
     fares = FareCache(ttl_seconds=0, client=bmrc_client)
     try:
         catalog = await cache.get()
-        plan = await plan_journey(catalog, fares, "WHTM", "CBPK", "least-distance")
+        plan = (await plan_journey(catalog, fares, "WHTM", "CBPK", "least-distance")).plan
     except Exception as exc:
         pytest.skip(f"BMRCL unreachable: {exc}")
     finally:
