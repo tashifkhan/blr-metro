@@ -32,12 +32,8 @@ fare_cache = FareCache(
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    try:
-        await catalog_cache.get()
-    except Exception:
-        # A dead upstream at boot is fine. The snapshot loads on the first call
-        # that needs it, and a later call retries the live list.
-        pass
+    # The station list loads on the first call that needs it, so docs, maps and
+    # health don't wait for BMRCL on a cold start.
     yield
     await bmrc_client.close()
 

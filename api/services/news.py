@@ -1,5 +1,6 @@
 """News list. PDF paths on the fare host are turned into absolute URLs."""
 
+import asyncio
 from urllib.parse import quote, urljoin, urlsplit, urlunsplit
 
 from clients.bmrc import BmrcClient
@@ -47,8 +48,10 @@ def _item(row: dict) -> NewsItem | None:
 
 
 async def list_news(client: BmrcClient) -> list[NewsItem]:
-    latest = await client.get_json("/users/news/getNewDetails/latestnews")
-    marquee = await client.get_json("/users/news/getNewDetails/marquee")
+    latest, marquee = await asyncio.gather(
+        client.get_json("/users/news/getNewDetails/latestnews"),
+        client.get_json("/users/news/getNewDetails/marquee"),
+    )
     merged: dict[int, NewsItem] = {}
     for payload in (latest, marquee):
         rows = payload.get("results") if isinstance(payload, dict) else None
