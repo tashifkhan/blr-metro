@@ -38,8 +38,9 @@ def _price(raw: dict, key: str) -> float:
         price = float(raw[key])
     except (KeyError, TypeError, ValueError):
         price = math.nan
-    # float() accepts "NaN", which would reach the caller as a null price.
-    if not math.isfinite(price) or price < 0:
+    # float() accepts "NaN", which would reach the caller as a null price, and
+    # True, which would be a fare of 1.
+    if isinstance(raw.get(key), bool) or not math.isfinite(price) or price < 0:
         raise UpstreamApiError("BMRCL fare response omitted a price.")
     return price
 
