@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import heapq
 from dataclasses import dataclass
+from weakref import WeakKeyDictionary
 
 from core.errors import ApiRequestError
 from schemas.journey import JourneyLeg, StationRef, Strategy
@@ -49,6 +50,18 @@ def build_adjacency(catalog: Catalog) -> dict[str, list[Edge]]:
     return graph
 
 
+_graphs: WeakKeyDictionary[Catalog, dict[str, list[Edge]]] = WeakKeyDictionary()
+
+
+def adjacency(catalog: Catalog) -> dict[str, list[Edge]]:
+    """The graph for `catalog`, built once. A new catalog gets a new graph."""
+
+    graph = _graphs.get(catalog)
+    if graph is None:
+        graph = _graphs[catalog] = build_adjacency(catalog)
+    return graph
+
+
 def _rank(
     strategy: Strategy,
     hops: int,
@@ -85,7 +98,7 @@ def find_path(
         missing = origin if origin not in catalog.stations else destination
         raise ApiRequestError(f"Unknown station code {missing}.", status_code=404)
 
-    graph = build_adjacency(catalog)
+    graph = adjacency(catalog)
     # best[(station, arrival line)] = (hops, changes, codes, line ids of each hop)
     start_codes = (origin,)
     start_lines: tuple[int, ...] = ()

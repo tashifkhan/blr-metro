@@ -2,6 +2,7 @@ from fastapi import APIRouter
 from fastapi.responses import Response
 
 from clients.bmrc import BmrcClient
+from core.cdn import MAP_FILE, MAP_LIST
 from core.config import settings
 from core.errors import ApiRequestError
 from schemas.news import MapAsset
@@ -12,7 +13,8 @@ router = APIRouter(prefix="/maps", tags=["maps"])
 
 def bind(client: BmrcClient) -> APIRouter:
     @router.get("", response_model=list[MapAsset])
-    async def list_maps() -> list[MapAsset]:
+    async def list_maps(response: Response) -> list[MapAsset]:
+        response.headers["Cache-Control"] = MAP_LIST
         return list(MAPS.values())
 
     @router.get("/{family}/file")
@@ -27,7 +29,7 @@ def bind(client: BmrcClient) -> APIRouter:
         return Response(
             content=content,
             media_type=media if media.startswith("image/") else asset.content_type,
-            headers={"Cache-Control": "public, max-age=3600"},
+            headers={"Cache-Control": MAP_FILE},
         )
 
     return router

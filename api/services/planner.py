@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import math
 import time
+from collections import OrderedDict
 from dataclasses import dataclass, field
 
 from clients.bmrc import BmrcClient
@@ -13,30 +15,76 @@ from services.catalog import Catalog
 from services.graph import find_path, legs_from_path, ref_for
 
 
-def _number(value: object) -> float:
-    if value is None or value == "":
+FARE_CACHE_LIMIT = 1024
+
+
+@dataclass(frozen=True)
+class FareQuote:
+    """One BMRCL answer, already checked, and when it stops being fresh."""
+
+    fare: Fare
+    two_wheeler: int | None
+    four_wheeler: int | None
+    lcv: int | None
+    expires_at: float
+
+    @property
+    def seconds_left(self) -> int:
+        return max(0, int(self.expires_at - time.monotonic()))
+
+
+def _price(raw: dict, key: str) -> float:
+    try:
+        price = float(raw[key])
+    except (KeyError, TypeError, ValueError):
+        price = math.nan
+    # float() accepts "NaN", which would reach the caller as a null price, and
+    # True, which would be a fare of 1.
+    if isinstance(raw.get(key), bool) or not math.isfinite(price) or price < 0:
         raise UpstreamApiError("BMRCL fare response omitted a price.")
-    return float(value)
+    return price
 
 
-def _optional_int(value: object) -> int | None:
-    if value is None or value == "":
+def _spaces(raw: dict, key: str) -> int | None:
+    try:
+        return int(raw[key])
+    except (KeyError, TypeError, ValueError, OverflowError):
         return None
-    return int(value)
+
+
+def parse_quote(raw: dict, expires_at: float) -> FareQuote:
+    """Raises UpstreamApiError when a price is missing, so it's never cached."""
+
+    return FareQuote(
+        fare=Fare(
+            zone=str(raw.get("FareZone") or ""),
+            token=_price(raw, "TValue"),
+            smart_card_peak=_price(raw, "PeakCSCValue"),
+            smart_card_off_peak=_price(raw, "CSCValue"),
+            group_ticket=_price(raw, "GTValue"),
+        ),
+        two_wheeler=_spaces(raw, "vTwoWheeler"),
+        four_wheeler=_spaces(raw, "vFourWheeler"),
+        lcv=_spaces(raw, "vLCV"),
+        expires_at=expires_at,
+    )
 
 
 @dataclass
 class FareCache:
     ttl_seconds: float
     client: BmrcClient
-    entries: dict[tuple[str, str, str, str], tuple[float, dict]] = field(default_factory=dict)
+    entries: OrderedDict[tuple[str, int, str, int], FareQuote] = field(default_factory=OrderedDict)
 
-    async def quote(self, origin: Station, origin_line: int, destination: Station, destination_line: int) -> dict:
-        key = (origin.code, str(origin_line), destination.code, str(destination_line))
-        now = time.time()
+    async def quote(
+        self, origin: Station, origin_line: int, destination: Station, destination_line: int
+    ) -> FareQuote:
+        key = (origin.code, origin_line, destination.code, destination_line)
         cached = self.entries.get(key)
-        if cached is not None and now - cached[0] < self.ttl_seconds:
-            return cached[1]
+        if cached is not None and time.monotonic() < cached.expires_at:
+            return cached
+        # Counted from before the call, so the age can only be overstated.
+        expires_at = time.monotonic() + self.ttl_seconds
         payload = await self.client.post_json(
             "/users/fare/get-fare-details",
             {
@@ -52,14 +100,22 @@ class FareCache:
             raise UpstreamApiError(
                 message or "BMRCL did not return a fare.",
             )
-        self.entries[key] = (now, results)
-        return results
+        quote = parse_quote(results, expires_at)
+        self.entries[key] = quote
+        self.entries.move_to_end(key)
+        if len(self.entries) > FARE_CACHE_LIMIT:
+            self.entries.popitem(last=False)
+        return quote
 
 
-def _strategies_differ(catalog: Catalog, origin: str, destination: str) -> bool:
-    least = find_path(catalog, origin, destination, "least-distance")
-    minimum = find_path(catalog, origin, destination, "minimum-interchange")
-    return least.codes != minimum.codes
+@dataclass(frozen=True)
+class PlannedJourney:
+    plan: JourneyPlan
+    fare_seconds_left: int
+
+
+def _other(strategy: Strategy) -> Strategy:
+    return "minimum-interchange" if strategy == "least-distance" else "least-distance"
 
 
 async def plan_journey(
@@ -68,37 +124,30 @@ async def plan_journey(
     origin_code: str,
     destination_code: str,
     strategy: Strategy,
-) -> JourneyPlan:
+) -> PlannedJourney:
     origin_code = origin_code.strip().upper()
     destination_code = destination_code.strip().upper()
     path = find_path(catalog, origin_code, destination_code, strategy)
     legs, interchanges = legs_from_path(catalog, path)
     origin = catalog.stations[origin_code]
     destination = catalog.stations[destination_code]
-    origin_line = path.line_ids[0]
-    destination_line = path.line_ids[-1]
-    raw = await fares.quote(origin, origin_line, destination, destination_line)
-    parking = Parking(
-        station_code=origin.code,
-        station_name=origin.name,
-        two_wheeler=_optional_int(raw.get("vTwoWheeler")),
-        four_wheeler=_optional_int(raw.get("vFourWheeler")),
-        lcv=_optional_int(raw.get("vLCV")),
-    )
-    return JourneyPlan(
+    quote = await fares.quote(origin, path.line_ids[0], destination, path.line_ids[-1])
+    plan = JourneyPlan(
         from_station=ref_for(origin),
         to_station=ref_for(destination),
         strategy=strategy,
-        strategies_differ=_strategies_differ(catalog, origin_code, destination_code),
+        strategies_differ=path.codes
+        != find_path(catalog, origin_code, destination_code, _other(strategy)).codes,
         station_count=path.hops,
         legs=legs,
         interchanges=interchanges,
-        fare=Fare(
-            zone=str(raw.get("FareZone") or ""),
-            token=_number(raw.get("TValue")),
-            smart_card_peak=_number(raw.get("PeakCSCValue")),
-            smart_card_off_peak=_number(raw.get("CSCValue")),
-            group_ticket=_number(raw.get("GTValue")),
+        fare=quote.fare,
+        parking_at_origin=Parking(
+            station_code=origin.code,
+            station_name=origin.name,
+            two_wheeler=quote.two_wheeler,
+            four_wheeler=quote.four_wheeler,
+            lcv=quote.lcv,
         ),
-        parking_at_origin=parking,
     )
+    return PlannedJourney(plan, quote.seconds_left)

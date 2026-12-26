@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from dataclasses import dataclass, field
+from functools import lru_cache
 
 from clients.bmrc import BmrcClient
 from core.config import settings
 from core.errors import ApiRequestError, UpstreamApiError
-from schemas.station import Line, LineDetail, Station, StationLine
+from core.single_flight import LoopLock
+from schemas.station import LineDetail, Station, StationLine
 
 # Words the site actually sends. A new colour passes through unmapped.
 COLOR_HEX = {
@@ -169,12 +172,11 @@ def color_hex(word: str) -> str | None:
     return COLOR_HEX.get(word.strip().lower())
 
 
-@dataclass
+@dataclass(eq=False)
 class Catalog:
     stations: dict[str, Station]
     lines: list[LineDetail]
-    fetched_at: float
-    source: str
+    source: str = "live"
 
     def station(self, code: str) -> Station:
         found = self.stations.get(code.upper())
@@ -285,12 +287,7 @@ def normalize_rows(
             )
         )
 
-    return Catalog(
-        stations=stations,
-        lines=lines,
-        fetched_at=time.time(),
-        source="live",
-    )
+    return Catalog(stations=stations, lines=lines)
 
 
 def read_snapshot(path=None) -> Catalog:
@@ -302,35 +299,63 @@ def read_snapshot(path=None) -> Catalog:
     return catalog
 
 
+@lru_cache(maxsize=1)
+def snapshot_size() -> int:
+    return len(read_snapshot().stations)
+
+
 @dataclass
 class CatalogCache:
+    """The live station list, refreshed at most once at a time.
+
+    A request never waits longer than `refresh_wait_seconds` for BMRCL. Past
+    that it gets the last list this process saw, or the checked-in snapshot,
+    and the next try waits `retry_seconds` so an outage doesn't slow every
+    request down. `degraded` is true while the last refresh has failed.
+    """
+
     ttl_seconds: float
     client: BmrcClient
+    refresh_wait_seconds: float = 4.0
+    retry_seconds: float = 60.0
     current: Catalog | None = None
     aliases: dict[str, str] = field(default_factory=dict)
+    fresh_until: float = 0.0
+    degraded: bool = False
+    _lock: LoopLock = field(default_factory=LoopLock, repr=False)
 
     def __post_init__(self) -> None:
         self.aliases = load_interchange_aliases()
 
     async def get(self) -> Catalog:
-        now = time.time()
-        if self.current is not None and now - self.current.fetched_at < self.ttl_seconds:
+        if self.current is not None and time.monotonic() < self.fresh_until:
             return self.current
-        try:
-            payload = await self.client.get_json("/users/master/getStations")
-            rows = payload["results"]
-            if not isinstance(rows, list) or not rows:
-                raise UpstreamApiError("BMRCL station list was empty.")
-            catalog = normalize_rows(rows, self.aliases)
-            catalog.source = "live"
-            self.current = catalog
-            return catalog
-        except (UpstreamApiError, KeyError, TypeError, ValueError):
-            if self.current is not None:
+        async with self._lock.get():
+            if self.current is not None and time.monotonic() < self.fresh_until:
                 return self.current
-            catalog = read_snapshot()
-            self.current = catalog
-            return catalog
+            try:
+                async with asyncio.timeout(self.refresh_wait_seconds):
+                    self.current = await self._fetch()
+                self.degraded = False
+                self.fresh_until = time.monotonic() + self.ttl_seconds
+            except (UpstreamApiError, TimeoutError, AttributeError, KeyError, TypeError, ValueError):
+                if self.current is None:
+                    self.current = read_snapshot()
+                self.degraded = True
+                self.fresh_until = time.monotonic() + min(self.retry_seconds, self.ttl_seconds)
+            return self.current
+
+    async def _fetch(self) -> Catalog:
+        payload = await self.client.get_json("/users/master/getStations")
+        rows = payload["results"]
+        if not isinstance(rows, list) or not rows:
+            raise UpstreamApiError("BMRCL station list was empty.")
+        catalog = normalize_rows(rows, self.aliases)
+        # The network only grows. A list this short is a broken feed, and it
+        # would sit at the CDN for an hour.
+        if len(catalog.stations) * 2 < snapshot_size():
+            raise UpstreamApiError("BMRCL station list was incomplete.")
+        return catalog
 
 
 def search_stations(catalog: Catalog, query: str) -> list[Station]:
