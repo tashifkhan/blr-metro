@@ -182,7 +182,7 @@ function loadWorker() {
     /** Returns what the worker answered with, or null if it stood aside. */
     handle(request) {
       let responded = null;
-      handlers.fetch({ request, respondWith: (value) => responded = value });
+      handlers.fetch({ request, respondWith: (value) => responded = value, waitUntil: () => {} });
       return responded;
     },
   };
@@ -274,12 +274,16 @@ function offlineNavigate(worker, url) {
   handlers.fetch({
     request: { method: 'GET', mode: 'navigate', url },
     respondWith: (value) => responded = value,
+    waitUntil: () => {},
   });
   return responded;
 }
 
-/** Installs the worker over what an earlier version stored. */
-async function upgrade({ stored, responses }) {
+/**
+ * Installs the worker over what an earlier version stored, then opens each of
+ * `visits`. Resolves to the store and what the last visit was answered with.
+ */
+async function upgrade({ stored, responses, visits = [] }) {
   const handlers = {};
   const key = (request) => request.url ?? request;
   const get = async (request) => {
@@ -319,21 +323,34 @@ async function upgrade({ stored, responses }) {
     handlers[type]({ waitUntil: (promise) => work = promise });
     await work;
   }
-  return stored;
+  let answer;
+  for (const { path, online } of visits) {
+    if (online) Object.assign(responses, online);
+    else for (const name of Object.keys(responses)) delete responses[name];
+    const work = [];
+    handlers.fetch({
+      request: { method: 'GET', mode: 'navigate', url: `https://blr-metro.tashif.codes${path}` },
+      respondWith: (promise) => work.push(promise),
+      waitUntil: (promise) => work.push(promise),
+    });
+    [answer] = await Promise.all(work);
+  }
+  return { stored, answer };
 }
 
 const NEW_BUNDLE = '/_expo/static/js/web/index-new.js';
 const NEW_SHELL = `<script src="${NEW_BUNDLE}" defer></script>`;
-const before = () => new Map([['/', { body: 'old shell' }], ['/_expo/static/js/web/index-old.js', { body: 'old bundle' }]]);
+const page = (body) => ({ ok: true, body, text: async () => body, clone() { return this; } });
+const before = () => new Map([['/', page('old shell')], ['/_expo/static/js/web/index-old.js', page('old bundle')]]);
 
 test('an update stores the new shell with the bundle it needs', async () => {
-  const stored = await upgrade({ stored: before(), responses: { '/app.html': NEW_SHELL, [NEW_BUNDLE]: 'new bundle' } });
+  const { stored } = await upgrade({ stored: before(), responses: { '/app.html': NEW_SHELL, [NEW_BUNDLE]: 'new bundle' } });
   assert.equal(stored.get('/app.html').body, NEW_SHELL);
   assert.equal(stored.get(NEW_BUNDLE).body, 'new bundle');
 });
 
 test('an update that loses signal keeps the old shell and bundle working', async () => {
-  const stored = await upgrade({ stored: before(), responses: { '/app.html': NEW_SHELL } });
+  const { stored } = await upgrade({ stored: before(), responses: { '/app.html': NEW_SHELL } });
   assert.equal(stored.get('/app.html'), undefined, 'a shell without its bundle opens to a blank page');
   assert.equal(stored.get('/').body, 'old shell');
   assert.equal(stored.get('/_expo/static/js/web/index-old.js').body, 'old bundle');
@@ -343,4 +360,38 @@ test('the old shell still answers offline until the new one is stored', async ()
   const worker = loadWorker();
   worker.stored.set('/', { from: 'old shell' });
   assert.equal((await offlineNavigate(worker, `${worker.origin}/lines/PL`)).from, 'old shell');
+});
+
+test('signal lost between a new page and its bundle leaves the working app in place', async () => {
+  const url = 'https://blr-metro.tashif.codes/';
+  const { stored, answer } = await upgrade({
+    stored: before(),
+    responses: { '/app.html': NEW_SHELL, [NEW_BUNDLE]: 'new bundle' },
+    visits: [
+      // The next deploy: the page and shell arrive, their bundle doesn't.
+      { path: '/', online: { [url]: 'newer page', '/app.html': '<script src="/_expo/static/js/web/index-newer.js"></script>' } },
+      { path: '/' },
+    ],
+  });
+  assert.equal(answer.body, NEW_SHELL);
+  assert.equal(stored.get(NEW_BUNDLE).body, 'new bundle');
+  assert.equal(stored.get(url), undefined, 'a visited page must not be stored without its bundle');
+});
+
+test('a visit after a deploy picks up the newer shell and its bundle', async () => {
+  const newer = '<script src="/_expo/static/js/web/index-newer.js"></script>';
+  const { stored } = await upgrade({
+    stored: before(),
+    responses: { '/app.html': NEW_SHELL, [NEW_BUNDLE]: 'new bundle' },
+    visits: [{
+      path: '/lines',
+      online: {
+        'https://blr-metro.tashif.codes/lines': 'a page',
+        '/app.html': newer,
+        '/_expo/static/js/web/index-newer.js': 'newer bundle',
+      },
+    }],
+  });
+  assert.equal(stored.get('/app.html').body, newer);
+  assert.equal(stored.get('/_expo/static/js/web/index-newer.js').body, 'newer bundle');
 });

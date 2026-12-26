@@ -110,8 +110,11 @@ test('codes in lower case open the same page and point at the upper-case one', (
     assert.equal(status, 200, path);
     assert.ok(files.get(file).includes(`rel="canonical" href="https://blr-metro.tashif.codes${canonical}"`), path);
   }
-  const head = titles.headForRoute('StationDetail', { stationCode: 'kgwa' }, network.stations, network.lines);
-  assert.equal(head.path, '/station/KGWA');
+  // Screens compare these codes with the catalog's, which are upper case.
+  const linking = fs.readFileSync('src/navigation/linking.ts', 'utf8');
+  for (const [, params, rest] of linking.matchAll(/'([^']*:\w+Code[^']*)'([^}]*)/g)) {
+    assert.ok(rest.includes('parse:'), `${params} takes a code and doesn't upper-case it`);
+  }
 });
 
 test('the API and its docs still reach Python', () => {

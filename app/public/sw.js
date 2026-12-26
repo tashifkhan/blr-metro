@@ -18,15 +18,17 @@ const SHELL = '/app.html';
 const OLD_SHELL = '/';
 
 /**
- * Store the shell together with the scripts it loads, scripts first. A shell
- * whose bundle isn't stored opens to a blank page offline, so if anything here
- * fails the previous shell and its bundle stay in use.
+ * Store the current shell together with the scripts it loads, scripts first. A
+ * shell whose bundle isn't stored opens to a blank page offline, so if anything
+ * here fails the previous shell and its bundle stay in use.
  */
 async function storeShell() {
-  const response = await fetch(new Request(SHELL, { cache: 'reload' }));
+  const response = await fetch(new Request(SHELL, { cache: 'no-cache' }));
   if (!response.ok) return;
   const html = await response.clone().text();
   const cache = await caches.open(CACHE);
+  const stored = await cache.match(SHELL);
+  if (stored && (await stored.text()) === html) return;
   const files = Array.from(html.matchAll(/(?:src|href)="(\/_expo\/static\/[^"]+)"/g), (match) => match[1]);
   await Promise.all(files.map(async (file) => (await cache.match(file)) || cache.add(file)));
   await cache.put(SHELL, response);
@@ -76,23 +78,11 @@ async function cacheFirst(request) {
   return response;
 }
 
-async function networkFirst(request, isPage) {
-  try {
-    const response = await fetch(request);
-    if (response.ok) {
-      const cache = await caches.open(CACHE);
-      cache.put(request, response.clone());
-    }
-    return response;
-  } catch (error) {
-    const cached = await caches.match(request);
-    if (cached) return cached;
-    if (isPage) {
-      const shell = (await caches.match(SHELL)) || (await caches.match(OLD_SHELL));
-      if (shell) return shell;
-    }
-    throw error;
-  }
+/** The stored app. Before there was a shell file, each visited page was kept. */
+async function offlinePage(request, error) {
+  const page = (await caches.match(SHELL)) || (await caches.match(request)) || (await caches.match(OLD_SHELL));
+  if (page) return page;
+  throw error;
 }
 
 self.addEventListener('fetch', (event) => {
@@ -114,8 +104,12 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Every other path is a client-side route. Each page carries the same app,
-  // so offline the shell already here can answer any of them.
+  // so offline the stored shell can answer any of them. Visited pages aren't
+  // stored: a new page kept without its bundle would open blank offline. A
+  // visit is when a newer shell gets picked up, since this file rarely changes.
   if (request.mode === 'navigate') {
-    event.respondWith(networkFirst(request, true));
+    const page = fetch(request);
+    event.respondWith(page.catch((error) => offlinePage(request, error)));
+    event.waitUntil(page.then(storeShell).catch(() => {}));
   }
 });
