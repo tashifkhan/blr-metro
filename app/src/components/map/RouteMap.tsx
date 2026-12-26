@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -6,10 +6,8 @@ import { Touchable } from '../Touchable';
 import { useAppTheme } from '../../theme/ThemeContext';
 import { emphasis, radius, spacing } from '../../theme';
 import type { PlannedLeg } from '../../types';
-import { NetworkGeometryProvider } from './NetworkGeometryContext';
-import { NetworkMapCanvas, type NetworkMapHandle } from './NetworkMapCanvas';
+import { NetworkMapCanvas } from './NetworkMapCanvas';
 import { buildRouteOverlay } from './routeOverlay';
-import { useLiveGeometry } from './useLiveGeometry';
 import { useAdaptedStyles } from '../../theme/useAdaptedStyles';
 
 interface Props {
@@ -22,8 +20,7 @@ interface Props {
 
 /**
  * A journey drawn on the network map: every line faded, the ride legs in
- * their own colours along the real track, the walk between operators dotted,
- * a ring at the start, a diamond at the end and a ring at each change.
+ * their own colours along the real track, a ring at the start, a diamond at the end and a ring at each change.
  *
  * Framed on the route, and still draggable and pinchable. On the web the
  * wheel zooms only with Ctrl or Cmd so the page keeps scrolling past it.
@@ -32,8 +29,6 @@ export function RouteMap({ legs, colorFor, height = 280, onOpenMap, style }: Pro
   const styles = useAdaptedStyles(baseStyles);
   const theme = useTheme();
   const { fills } = useAppTheme();
-  const { geometry } = useLiveGeometry();
-  const mapRef = useRef<NetworkMapHandle>(null);
   const [cardWidth, setCardWidth] = useState(0);
   // Keep names out from under the "Open in Map" chip in the bottom corner.
   const obstacles = useMemo(
@@ -45,49 +40,46 @@ export function RouteMap({ legs, colorFor, height = 280, onOpenMap, style }: Pro
   );
 
   const overlay = useMemo(
-    () => buildRouteOverlay(legs, geometry, colorFor),
-    // colorFor is rebuilt each render by the caller; legs and geometry decide the route.
+    () => buildRouteOverlay(legs, colorFor),
+    // colorFor is rebuilt each render by the caller; legs decide the route.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [legs, geometry],
+    [legs],
   );
 
   if (!overlay) return null;
 
   return (
-    <NetworkGeometryProvider value={geometry}>
-      <View
-        style={[styles.card, { height, backgroundColor: fills.containerLow }, style]}
-        onLayout={(e: LayoutChangeEvent) => setCardWidth(e.nativeEvent.layout.width)}
-      >
-        <NetworkMapCanvas
-          ref={mapRef}
-          selectedCode={null}
-          onSelect={() => undefined}
-          route={overlay}
-          fit={overlay.bounds}
-          wheelZoom="modifier"
-          terrain={false}
-          labelObstacles={obstacles}
-        />
-        <View style={styles.actions} pointerEvents="box-none">
-          {onOpenMap ? (
-            <Touchable
-              radius={radius.pill}
-              onPress={onOpenMap}
-              accessibilityLabel="Open this route on the network map"
-              style={[styles.chip, { backgroundColor: fills.containerHigh }]}
-            >
-              <View style={styles.chipInner}>
-                <Ionicons name="expand-outline" size={16} color={theme.colors.onSurface} />
-                <Text variant="labelLarge" style={[emphasis.strong, { color: theme.colors.onSurface }]}>
-                  Open in Map
-                </Text>
-              </View>
-            </Touchable>
-          ) : null}
-        </View>
+    <View
+      style={[styles.card, { height, backgroundColor: fills.containerLow }, style]}
+      onLayout={(e: LayoutChangeEvent) => setCardWidth(e.nativeEvent.layout.width)}
+    >
+      <NetworkMapCanvas
+        selectedCode={null}
+        onSelect={() => undefined}
+        route={overlay}
+        fit={overlay.bounds}
+        wheelZoom="modifier"
+        terrain={false}
+        labelObstacles={obstacles}
+      />
+      <View style={styles.actions} pointerEvents="box-none">
+        {onOpenMap ? (
+          <Touchable
+            radius={radius.pill}
+            onPress={onOpenMap}
+            accessibilityLabel="Open this route on the network map"
+            style={[styles.chip, { backgroundColor: fills.containerHigh }]}
+          >
+            <View style={styles.chipInner}>
+              <Ionicons name="expand-outline" size={16} color={theme.colors.onSurface} />
+              <Text variant="labelLarge" style={[emphasis.strong, { color: theme.colors.onSurface }]}>
+                Open in Map
+              </Text>
+            </View>
+          </Touchable>
+        ) : null}
       </View>
-    </NetworkGeometryProvider>
+    </View>
   );
 }
 

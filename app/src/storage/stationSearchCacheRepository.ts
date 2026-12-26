@@ -1,11 +1,8 @@
 import { getDb } from './database';
-import { asSearchResult, toStoredStation, type StoredStation } from './stationCatalog';
 import type { StationSearchResult } from '../types';
-import type { MetroNetwork } from '../network';
 
-function stationsCacheKey(network: MetroNetwork): string {
-  return `stations-all-v2-${network}`;
-}
+// Unchanged since the Delhi fork, so the list stored by earlier versions loads.
+const CACHE_KEY = 'stations-all-v2-dmrc';
 
 interface StationSearchCacheRow {
   cache_key: string;
@@ -14,12 +11,9 @@ interface StationSearchCacheRow {
 }
 
 export const stationSearchCacheRepository = {
-  async saveStations(
-    stations: StationSearchResult[],
-    network: MetroNetwork = 'dmrc',
-  ): Promise<void> {
+  async saveStations(stations: StationSearchResult[]): Promise<void> {
     const db = await getDb();
-    const payloadJson = JSON.stringify(stations.map(toStoredStation));
+    const payloadJson = JSON.stringify(stations);
     const timestamp = Date.now();
 
     await db.runAsync(
@@ -31,15 +25,15 @@ export const stationSearchCacheRepository = {
         payload_json = excluded.payload_json,
         last_updated_at = excluded.last_updated_at
       `,
-      [stationsCacheKey(network), payloadJson, timestamp],
+      [CACHE_KEY, payloadJson, timestamp],
     );
   },
 
-  async getStations(network: MetroNetwork = 'dmrc'): Promise<StationSearchResult[] | null> {
+  async getStations(): Promise<StationSearchResult[] | null> {
     const db = await getDb();
     const row = await db.getFirstAsync<StationSearchCacheRow>(
       'SELECT * FROM station_search_cache WHERE cache_key = ? LIMIT 1',
-      [stationsCacheKey(network)],
+      [CACHE_KEY],
     );
 
     if (!row) {
@@ -47,8 +41,7 @@ export const stationSearchCacheRepository = {
     }
 
     try {
-      const stored = JSON.parse(row.payload_json) as StoredStation[];
-      return stored.map(asSearchResult);
+      return JSON.parse(row.payload_json) as StationSearchResult[];
     } catch {
       return null;
     }

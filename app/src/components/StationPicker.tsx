@@ -106,7 +106,7 @@ export function StationPicker({ visible, onSelect, onClose, title = 'Choose a st
           ) : (
             <FlatList
               data={data}
-              keyExtractor={(item) => `${item.network ?? 'dmrc'}:${item.station_code}`}
+              keyExtractor={(item) => item.station_code}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"
               contentContainerStyle={styles.list}

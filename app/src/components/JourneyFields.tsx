@@ -1,4 +1,4 @@
-import { useCallback, useRef, type ReactNode } from 'react';
+import { useCallback, useRef } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -14,8 +14,6 @@ export interface JourneyEndpoint {
   onPress: () => void;
   accessibilityLabel: string;
   accessibilityHint?: string;
-  /** Sits beside the field, outside its touch target, e.g. a details button. */
-  trailing?: ReactNode;
 }
 
 interface Props {
@@ -23,7 +21,6 @@ interface Props {
   to: JourneyEndpoint;
   onSwap: () => void;
   swapDisabled?: boolean;
-  swapLabel?: string;
 }
 
 const FIELD_RADIUS = 22;
@@ -35,7 +32,7 @@ const SWAP_SIZE = 52;
  * Home and the results screen both use it, so a journey looks like the same
  * object before and after it is planned.
  */
-export function JourneyFields({ from, to, onSwap, swapDisabled, swapLabel }: Props) {
+export function JourneyFields({ from, to, onSwap, swapDisabled }: Props) {
   const { look } = useAppTheme();
   const swapRadius = look.style === 'material' ? shape.lg : look.radius.card;
   const theme = useTheme();
@@ -67,7 +64,7 @@ export function JourneyFields({ from, to, onSwap, swapDisabled, swapLabel }: Pro
           haptic="press"
           disabled={swapDisabled}
           onPress={handleSwap}
-          accessibilityLabel={swapLabel ?? 'Swap departure and destination'}
+          accessibilityLabel="Swap departure and destination"
           style={[styles.swap, { backgroundColor: theme.colors.primaryContainer, borderRadius: swapRadius }]}
         >
           <View style={styles.swapInner}>
@@ -115,7 +112,7 @@ function Field({ kind, endpoint }: { kind: 'from' | 'to'; endpoint: JourneyEndpo
           accessibilityLabel={endpoint.accessibilityLabel}
           accessibilityHint={endpoint.accessibilityHint}
         >
-          <View style={[styles.fieldRow, !endpoint.trailing && styles.fieldRowUnderSwap]}>
+          <View style={styles.fieldRow}>
             {/* Ring for the start, filled diamond for the end, like a map pin pair. */}
             <View style={styles.markerSlot}>
               {isFrom ? (
@@ -145,7 +142,6 @@ function Field({ kind, endpoint }: { kind: 'from' | 'to'; endpoint: JourneyEndpo
           </View>
         </Touchable>
       </View>
-      {endpoint.trailing ? <View style={styles.trailing}>{endpoint.trailing}</View> : null}
     </View>
   );
 }
@@ -169,12 +165,9 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingVertical: spacing.md,
     paddingLeft: spacing.base,
-    paddingRight: spacing.sm,
-    minHeight: 64,
-  },
-  /** Text stops short of the swap button; the press area runs under it. */
-  fieldRowUnderSwap: {
+    // Text stops short of the swap button; the press area runs under it.
     paddingRight: SWAP_SIZE + spacing.md,
+    minHeight: 64,
   },
   markerSlot: {
     width: 16,
@@ -195,10 +188,6 @@ const styles = StyleSheet.create({
   fieldText: {
     flex: 1,
     gap: 2,
-  },
-  trailing: {
-    // Clear of the swap button, which floats over the right edge.
-    marginRight: SWAP_SIZE + spacing.md - spacing.xs,
   },
   swapAnchor: {
     ...StyleSheet.absoluteFillObject,

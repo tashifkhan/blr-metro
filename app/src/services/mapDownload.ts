@@ -1,7 +1,6 @@
 import { Alert } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as MediaLibrary from 'expo-media-library';
-import type { MetroNetwork } from '../network';
 
 export type SaveNetworkMapResult = 'saved' | 'permission-denied' | 'started';
 
@@ -9,8 +8,6 @@ export interface SaveNetworkMapOptions {
   downloadUrl: string;
   extension: 'png' | 'jpg';
   family: string;
-  network: MetroNetwork;
-  networkName: string;
 }
 
 /**
@@ -23,8 +20,6 @@ export async function saveNetworkMap({
   downloadUrl,
   extension,
   family,
-  network,
-  networkName,
 }: SaveNetworkMapOptions): Promise<SaveNetworkMapResult> {
   const permission = await MediaLibrary.requestPermissionsAsync(true, []);
   if (!permission.granted) {
@@ -35,13 +30,13 @@ export async function saveNetworkMap({
     return 'permission-denied';
   }
 
-  const fileUri = (FileSystem.cacheDirectory ?? '') + `${network}-${family}-map.${extension}`;
+  const fileUri = (FileSystem.cacheDirectory ?? '') + `namma-metro-${family}-map.${extension}`;
   const { uri } = await FileSystem.downloadAsync(downloadUrl, fileUri);
   await MediaLibrary.saveToLibraryAsync(uri);
 
   Alert.alert(
     'Map saved',
-    `${networkName} network map was saved to your ${
+    `Namma Metro network map was saved to your ${
       process.env.EXPO_OS === 'ios' ? 'Photos' : 'Gallery'
     }.`,
   );

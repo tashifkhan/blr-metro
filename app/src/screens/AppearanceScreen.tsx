@@ -230,7 +230,7 @@ export function AppearanceScreen() {
     >
       {/* Style */}
       <View style={styles.section}>
-        <SectionHeader title="Style" icon="shapes-outline" />
+        <SectionHeader title="Style" />
         <View style={styles.modeRow} accessibilityRole="radiogroup">
           {STYLES.map((option) => {
             const active = settings.uiStyle === option.id;
@@ -301,7 +301,7 @@ export function AppearanceScreen() {
 
       {/* Theme mode */}
       <View style={styles.section}>
-        <SectionHeader title="Theme" icon="contrast-outline" />
+        <SectionHeader title="Theme" />
         <View style={styles.modeRow}>
           {THEME_MODES.map((mode) => {
             const active = settings.themeMode === mode.id;
@@ -335,7 +335,7 @@ export function AppearanceScreen() {
       {/* Palette, Material only */}
       {material && (
       <View style={styles.section}>
-        <SectionHeader title="Color palette" icon="color-palette-outline" />
+        <SectionHeader title="Color palette" />
         <View style={styles.paletteGrid} accessibilityRole="radiogroup">
           {visible.map((palette) => (
             <PaletteCard
@@ -380,7 +380,7 @@ export function AppearanceScreen() {
 
       {/* Options */}
       <View style={styles.section}>
-        <SectionHeader title="Options" icon="options-outline" />
+        <SectionHeader title="Options" />
         <View style={styles.toggleList}>
           {material && (
           <ToggleCard
@@ -415,7 +415,7 @@ export function AppearanceScreen() {
       </View>
 
       <View style={styles.section}>
-        <SectionHeader title="Page animations" icon="play-outline" />
+        <SectionHeader title="Page animations" />
         <View style={styles.modeRow} accessibilityRole="radiogroup">
           {PAGE_ANIMATIONS.map((option) => {
             const active = settings.animationStyle === option.id;

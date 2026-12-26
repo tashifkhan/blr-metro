@@ -1,7 +1,7 @@
 /**
  * Contrast helpers for line colors.
  *
- * Metro line colors arrive from the DMRC API and span the full range from
+ * Metro line colors arrive from the API and span the full range from
  * near-black (Violet) to very light (Yellow). Painting white text on all of
  * them leaves the light lines illegible, so callers pick a foreground here
  * instead of assuming one.
@@ -29,5 +29,3 @@ export function onColor(background: string): string {
 export function tint(color: string, alpha = 0.16): string {
   return rgba(color, alpha);
 }
-
-export { luminance };

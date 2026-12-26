@@ -20,11 +20,16 @@ import { Touchable } from '../components/Touchable';
 import { NetworkMapCanvas, type NetworkMapHandle } from '../components/map/NetworkMapCanvas';
 import { StationSheet } from '../components/map/StationSheet';
 import { OfficialMapView } from '../components/map/OfficialMapView';
-import { LINE_BY_CODE, project, shortLineName, type MapStation } from '../components/map/networkData';
-import { type NetworkGeometry } from '../components/map/geometry';
-import { useLiveGeometry } from '../components/map/useLiveGeometry';
+import {
+  LINE_BY_CODE,
+  MAP_LINES,
+  MAP_STATIONS,
+  STATION_BY_CODE,
+  project,
+  shortLineName,
+  type MapStation,
+} from '../components/map/networkData';
 import { BrandMark } from '../components/BrandMark';
-import { NetworkGeometryProvider } from '../components/map/NetworkGeometryContext';
 import { GOOD_ACCURACY_M, decide, roughDistance, type Fix } from '../components/map/locate';
 import { watchLocation } from '../components/map/deviceLocation';
 import { useAppTheme } from '../theme/ThemeContext';
@@ -40,15 +45,12 @@ const FAB_SIZE = 56;
 const MAX_RESULTS = 6;
 
 /** Station codes differ between the search catalog and the map snapshot only in case and spacing. */
-function mapStationFor(geo: NetworkGeometry, code: string, name: string): MapStation | null {
-  const byCode = geo.stationByCode.get(code.trim().toUpperCase());
+function mapStationFor(code: string, name: string): MapStation | null {
+  const byCode = STATION_BY_CODE.get(code.trim().toUpperCase());
   if (byCode) return byCode;
   const wanted = name.trim().toLowerCase();
-  return geo.stations.find((s) => s.name.trim().toLowerCase() === wanted) ?? null;
+  return MAP_STATIONS.find((s) => s.name.trim().toLowerCase() === wanted) ?? null;
 }
-
-/** How long a "couldn't refresh" note stays up before it gets out of the way. */
-const NOTE_MS = 4_000;
 
 /**
  * The network map.
@@ -56,7 +58,7 @@ const NOTE_MS = 4_000;
  * Draws every line from station coordinates (see `components/map`), with a
  * floating search bar, a near-me button and a layers button that switches to
  * the operators' official published map. Tapping a station opens a sheet with
- * its lines, first and last train, facilities, and "Route from here".
+ * its lines and "Route from here".
  */
 export function MetroMapScreen() {
   const styles = useAdaptedStyles(baseStyles);
@@ -84,37 +86,22 @@ export function MetroMapScreen() {
   }, [locateNote]);
   const [sheetHeight, setSheetHeight] = useState(0);
 
-  // Official-map layouts (see components/map/geometry). One hook per network,
-  // gated by the registry, so Delhi makes no request while it is switched off.
-  const { geometry, nmrc: nmrcLayout, dmrc: dmrcLayout } = useLiveGeometry();
-  const reading = [nmrcLayout, dmrcLayout].find(
-    (state) => state.stage === 'extracting' || state.stage === 'progress',
-  );
-  const layoutError = nmrcLayout.error ?? dmrcLayout.error;
-  const [showError, setShowError] = useState(false);
-  useEffect(() => {
-    if (!layoutError) return;
-    setShowError(true);
-    const timer = setTimeout(() => setShowError(false), NOTE_MS);
-    return () => clearTimeout(timer);
-  }, [layoutError]);
-
   const { data: results } = useStationSearchQuery(query);
   const matches = useMemo(() => {
     if (!query.trim()) return [];
     const seen = new Set<string>();
     const out: { result: (typeof results)[number]; station: MapStation }[] = [];
     for (const result of results ?? []) {
-      const station = mapStationFor(geometry, result.station_code, result.station_name);
+      const station = mapStationFor(result.station_code, result.station_name);
       if (!station || seen.has(station.code)) continue;
       seen.add(station.code);
       out.push({ result, station });
       if (out.length >= MAX_RESULTS) break;
     }
     return out;
-  }, [query, results, geometry]);
+  }, [query, results]);
 
-  const selected = selectedCode ? geometry.stationByCode.get(selectedCode) ?? null : null;
+  const selected = selectedCode ? STATION_BY_CODE.get(selectedCode) ?? null : null;
 
   // Arriving from a route's "Open in Map": select that station once the
   // canvas has laid out, then clear the param so a return visit starts fresh.
@@ -130,17 +117,6 @@ export function MetroMapScreen() {
     mapRef.current?.focusStation(focusCode);
     navigation.setParams({ focusCode: undefined });
   }, [focusCode, mode, navigation]);
-
-  // One key entry per line name: the Pink and Magenta extensions share their
-  // parent line's colour and name, and Blue's two branches are one line to a rider.
-  const legend = useMemo(() => {
-    const byName = new Map<string, { code: string; label: string; color: string }>();
-    for (const line of LINE_BY_CODE.values()) {
-      const label = shortLineName(line).replace(/^RMGL$/, 'Rapid');
-      if (!byName.has(label)) byName.set(label, { code: line.code, label, color: line.color });
-    }
-    return [...byName.values()];
-  }, []);
 
   const [canvas, setCanvas] = useState({ width: 0, height: 0 });
   const width = canvas.width;
@@ -181,7 +157,7 @@ export function MetroMapScreen() {
       return;
     }
     setUserPoint(fix);
-    const outcome = decide(geometry.stations, fix);
+    const outcome = decide(MAP_STATIONS, fix);
     if (outcome.kind === 'station') {
       setLocateNote(null);
       setSelectedCode(outcome.station.code);
@@ -289,25 +265,14 @@ export function MetroMapScreen() {
   }
 
   const banner = locating
-    ? { busy: true, text: 'Finding where you are…', count: null }
+    ? { busy: true, text: 'Finding where you are…' }
     : locateNote
-      ? { busy: false, icon: 'locate-outline' as const, text: locateNote, count: null }
-      : reading
-    ? {
-        busy: true,
-        text:
-          reading.message ??
-          'The official map changed. Reading it again, this takes about a minute.',
-        count: reading.progress ? `${reading.progress.done} of ${reading.progress.total}` : null,
-      }
-    : showError
-      ? { busy: false, text: "Couldn't check the official map. Showing the saved layout.", count: null }
+      ? { busy: false, text: locateNote }
       : null;
   // Sits above whatever occupies the bottom edge: the sheet, else the line key.
   const bannerBottom = sheetOpen ? sheetHeight + spacing.sm : spacing.base + 32 + spacing.sm;
 
   return (
-    <NetworkGeometryProvider value={geometry}>
     <View
       style={[styles.fill, { backgroundColor: fills.containerLow }]}
       onLayout={(e: LayoutChangeEvent) => {
@@ -436,11 +401,11 @@ export function MetroMapScreen() {
       {!selected ? (
         <View style={styles.legendWrap} pointerEvents="box-none">
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.legend}>
-            {legend.map((line) => (
+            {MAP_LINES.map((line) => (
               <View key={line.code} style={[styles.legendChip, { backgroundColor: fills.containerHigh }]}>
                 <View style={[styles.legendSwatch, { backgroundColor: line.color }]} />
                 <Text variant="labelMedium" style={[emphasis.medium, { color: theme.colors.onSurface }]}>
-                  {line.label}
+                  {shortLineName(line)}
                 </Text>
               </View>
             ))}
@@ -479,11 +444,7 @@ export function MetroMapScreen() {
             {banner.busy ? (
               <ActivityIndicator size="small" color={theme.colors.inversePrimary} />
             ) : (
-              <Ionicons
-                name={"icon" in banner && banner.icon ? banner.icon : 'cloud-offline-outline'}
-                size={18}
-                color={theme.colors.inverseOnSurface}
-              />
+              <Ionicons name="locate-outline" size={18} color={theme.colors.inverseOnSurface} />
             )}
             <Text
               variant="bodyMedium"
@@ -491,16 +452,10 @@ export function MetroMapScreen() {
             >
               {banner.text}
             </Text>
-            {banner.count ? (
-              <Text variant="labelLarge" style={[emphasis.strong, { color: theme.colors.inversePrimary }]}>
-                {banner.count}
-              </Text>
-            ) : null}
           </View>
         </View>
       ) : null}
     </View>
-    </NetworkGeometryProvider>
   );
 }
 

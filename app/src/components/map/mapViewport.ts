@@ -1,5 +1,5 @@
 import type { Box } from './labels';
-import type { NetworkGeometry } from './geometry';
+import type { MapBounds } from './geometry';
 
 export interface Viewport {
   cx: number;
@@ -29,7 +29,7 @@ export interface MapMotion {
   scale: number;
 }
 
-export type CameraLimits = MapSize & NetworkGeometry['bounds'] & {
+export type CameraLimits = MapSize & MapBounds & {
   minK: number;
   maxK: number;
 };

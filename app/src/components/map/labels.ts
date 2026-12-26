@@ -51,7 +51,7 @@ export interface LabelInput {
   obstacles?: Box[];
 }
 
-/** "NEW DELHI (Yellow & Airport Line)" to "New Delhi": maps have no room for notes. */
+/** "SG Palya (Suddagunte Palya)" to "SG Palya": maps have no room for notes. */
 export function mapLabel(name: string): string {
   return stationName(name)
     .replace(/\s*\([^)]*\)?\s*/g, ' ')

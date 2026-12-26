@@ -3,7 +3,7 @@ import { PixelRatio, Platform, StyleSheet } from 'react-native';
 import Animated, { useAnimatedStyle, type SharedValue } from 'react-native-reanimated';
 import Svg, { Circle, Path, Polyline } from 'react-native-svg';
 import type { MapLine, MapStation } from './networkData';
-import type { NetworkGeometry } from './geometry';
+import type { MapBounds } from './geometry';
 import { viewportTransform, type MapSize, type Viewport } from './mapViewport';
 
 /** Longest edge of the backdrop texture, in device pixels. */
@@ -12,7 +12,7 @@ const EDGE_PX = 2_048;
 interface Props {
   live: SharedValue<Viewport>;
   size: MapSize;
-  bounds: NetworkGeometry['bounds'];
+  bounds: MapBounds;
   lines: MapLine[];
   stations: MapStation[];
   stationFill: string;
