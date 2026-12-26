@@ -3,7 +3,7 @@ import { useStackScreenOptions } from './useStackScreenOptions';
 
 import { NetworkScreen } from '../screens/NetworkScreen';
 import { LineStationsScreen } from '../screens/LineStationsScreen';
-import { StationDetailScreen } from '../screens/StationDetailScreen';
+import { getStationDetail } from '../screens/deferred';
 import type { NetworkStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<NetworkStackParamList>();
@@ -21,7 +21,7 @@ export function NetworkStack() {
       />
       <Stack.Screen
         name="StationDetail"
-        component={StationDetailScreen}
+        getComponent={getStationDetail}
         options={({ route }) => ({ title: route.params.stationName })}
       />
     </Stack.Navigator>

@@ -1,16 +1,18 @@
+import { useEffect } from 'react';
 import { View } from 'react-native';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { StatusBar } from 'expo-status-bar';
 import { PaperProvider } from 'react-native-paper';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { apiClient } from './src/api/client';
 import { queryClient } from './src/api/queryClient';
 import { DIProvider } from './src/di/DIContext';
 import { createServiceContainer } from './src/di/container';
 import { ThemeProvider, useAppTheme, useFocusRing, useBrowserChrome } from './src/theme';
+import { GestureRoot } from './src/components/GestureRoot';
+import { preloadDeferredScreens } from './src/screens/deferred';
 import { useIsDesktop } from './src/hooks/useIsDesktop';
 import { RootTabs } from './src/navigation/RootTabs';
 import { DesktopRoot } from './src/navigation/DesktopRoot';
@@ -41,6 +43,8 @@ function syncPredictiveBack() {
 function AppNavigation() {
   const { loaded: savedLoaded } = useSaved();
   const isDesktop = useIsDesktop();
+
+  useEffect(() => (savedLoaded ? preloadDeferredScreens() : undefined), [savedLoaded]);
 
   if (!savedLoaded) {
     return null;
@@ -87,7 +91,7 @@ function AppInner() {
 
 export default function App() {
   return (
-    <GestureHandlerRootView>
+    <GestureRoot>
       <SafeAreaProvider>
         <ThemeProvider>
           <DIProvider container={container}>
@@ -99,6 +103,6 @@ export default function App() {
           </DIProvider>
         </ThemeProvider>
       </SafeAreaProvider>
-    </GestureHandlerRootView>
+    </GestureRoot>
   );
 }
