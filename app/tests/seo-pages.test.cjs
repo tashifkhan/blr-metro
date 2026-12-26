@@ -133,6 +133,15 @@ test('the app sets the same title the static page has', () => {
     ['lines/PL.html', page('LineStations', { lineCode: 'PL' })],
   ];
   for (const [file, head] of cases) assert.ok(files.get(file).includes(`<title>${head.title}</title>`), file);
+  // Opening a tab for the first time names the tab, not the screen in it.
+  assert.deepEqual(page('MapTab'), page('MetroMap'));
+  assert.deepEqual(page('NetworkTab'), page('Network'));
+  assert.deepEqual(
+    page('HomeTab', { screen: 'StationDetail', params: { stationCode: 'KGWA' } }),
+    page('StationDetail', { stationCode: 'KGWA' }),
+  );
+  const tabs = fs.readFileSync('src/navigation/linking.ts', 'utf8').match(/\w+Tab(?=: \{)/g);
+  for (const tab of tabs) assert.ok(!page(tab).title.includes('Tab'), tab);
   assert.equal(page('JourneyResults', { fromCode: 'WHTM', toCode: 'KGWA' }).path, null);
 });
 
